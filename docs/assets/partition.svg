@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-labelledby="title desc">
+<title id="title">How a sliding attention layer is split</title>
+<desc id="desc">Three ranks compute 6,656 feed-forward channels each. Ranks zero and one cover twelve query heads each. Rank two spans the middle eight heads and reads both KV groups. The three ranks combine partial results over PCIe.</desc>
+<rect width="1120" height="430" rx="18" fill="#0c192b"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f4f9ff">
+<text x="36" y="47" font-weight="bold" font-size="26">Inside one sliding-window layer</text>
+<text x="1080" y="45" text-anchor="end" font-size="17" fill="#72e4c8" letter-spacing="2">39 OF 52 LAYERS</text>
+<g transform="translate(36 78)">
+  <rect width="338" height="231" rx="12" stroke="#38546b" fill="#132841"/>
+  <text x="22" y="37" font-size="21" font-weight="bold">Rank 0</text>
+  <text x="315" y="37" text-anchor="end" font-size="18" fill="#a4bdce">16 GiB</text>
+  <path d="M22 55H316" stroke="#344e67"/>
+  <text x="21" y="92" fill="#73e4c7" font-size="25" font-weight="bold">6,656</text>
+  <text x="113" y="91" fill="#c2d6e5" font-size="19">FFN channels</text>
+  <text x="22" y="137" font-size="20">Query heads 0–11</text>
+  <rect x="22" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="47" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="72" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="97" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="122" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="147" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="172" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="197" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="222" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="247" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="272" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="297" y="154" width="19" height="14" rx="3" fill="#a4bfff"/>
+  <text x="22" y="207" fill="#d9e5ed" font-size="20">KV 0</text>
+  <path d="M169 231V268" stroke="#72e4c8" stroke-width="3"/>
+</g>
+<g transform="translate(390 78)">
+  <rect width="338" height="231" rx="12" stroke="#38546b" fill="#132841"/>
+  <text x="22" y="37" font-size="21" font-weight="bold">Rank 1</text>
+  <text x="315" y="37" text-anchor="end" font-size="18" fill="#a4bdce">16 GiB</text>
+  <path d="M22 55H316" stroke="#344e67"/>
+  <text x="21" y="92" fill="#73e4c7" font-size="25" font-weight="bold">6,656</text>
+  <text x="113" y="91" fill="#c2d6e5" font-size="19">FFN channels</text>
+  <text x="22" y="137" font-size="20">Query heads 20–31</text>
+  <rect x="22" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="47" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="72" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="97" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="122" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="147" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="172" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="197" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="222" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="247" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="272" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="297" y="154" width="19" height="14" rx="3" fill="#ffc57a"/>
+  <text x="22" y="207" fill="#d9e5ed" font-size="20">KV 1</text>
+  <path d="M169 231V268" stroke="#72e4c8" stroke-width="3"/>
+</g>
+<g transform="translate(744 78)">
+  <rect width="338" height="231" rx="12" stroke="#38546b" fill="#132841"/>
+  <text x="22" y="37" font-size="21" font-weight="bold">Rank 2</text>
+  <text x="315" y="37" text-anchor="end" font-size="18" fill="#a4bdce">16 GiB</text>
+  <path d="M22 55H316" stroke="#344e67"/>
+  <text x="21" y="92" fill="#73e4c7" font-size="25" font-weight="bold">6,656</text>
+  <text x="113" y="91" fill="#c2d6e5" font-size="19">FFN channels</text>
+  <text x="22" y="137" font-size="20">Query heads 12–19</text>
+  <rect x="22" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="47" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="72" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="97" y="154" width="19" height="14" rx="3" fill="#a4bfff"/><rect x="122" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="147" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="172" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="197" y="154" width="19" height="14" rx="3" fill="#ffc57a"/><rect x="222" y="154" width="19" height="14" rx="3" fill="#233e58"/><rect x="247" y="154" width="19" height="14" rx="3" fill="#233e58"/><rect x="272" y="154" width="19" height="14" rx="3" fill="#233e58"/><rect x="297" y="154" width="19" height="14" rx="3" fill="#233e58"/>
+  <text x="22" y="207" fill="#d9e5ed" font-size="20">KV 0 + 1</text>
+  <path d="M169 231V268" stroke="#72e4c8" stroke-width="3"/>
+</g>
+<rect x="36" y="346" width="1046" height="53" rx="9" fill="#133d43" stroke="#3b978c"/>
+<text x="560" y="380" text-anchor="middle" font-size="22" fill="#95ffdf">PCIe peer exchange after attention and again after the FFN</text>
+</g>
+</svg>

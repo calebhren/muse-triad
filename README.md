@@ -1,24 +1,34 @@
-# Muse Glimmer on three Tesla P100s
+![Muse Glimmer 1.5 · 30B INT4 inference on three Tesla P100s](docs/assets/muse.svg)
 
-[Set up a new machine](SETUP.md) | [Private RC2 release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) | [Throughput](#original-scream-vs-duet-quick-rc2) | [Parking and integrity](PARKING_RESULTS.md)
+# Muse Glimmer on three P100s
 
-Private Duet Quick 896K implementation, based on [Scream-P100](https://github.com/Megla123/Scream-P100). The release target is three 16 GiB PCIe P100s, full peer access, INT4 Q4_K target and DFlash weights, F16 KV, 917,504 total context tokens and the existing external 150 W limits. No driver modifications are part of this project.
+[Install RC2](SETUP.md)  ·  [Download](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2)  ·  [Engineering notes](docs/ENGINEERING.md)  ·  [Benchmarks](#original-scream-vs-duet-quick-rc2)  ·  [Release history](docs/RELEASES.md)
 
-This private [Duet Quick RC2](RC2.md) package carries forward the guarded Pascal build, owner-scoped tokenizer, vision watchdog and per-thread date support. It adds [owner-isolated conversation checkpoints](PARKING_RESULTS.md) with a guarded 1 GiB ceiling per identity. The generic pool remains disabled. See [RC1 measurements](RESULTS.md) for the prior release. No production deployment is implied.
+The third P100 in our original [Scream-P100](https://github.com/Megla123/Scream-P100) setup spent most of a text conversation idle. It handled images while the two outer cards ran the language model. **Duet Quick** puts all three cards to work on every transformer layer and keeps vision available.
 
-The release directory contains the profile and local launcher template. The private runtime package additionally supplies the verified binaries, wrapper, decoder and manifest. The source checkout alone cannot start the model. Keep the original model paths, external authentication, Python environment, libraries, projector and decoder dependencies separate.
+On this machine the change took a 512-token coding answer from **3.71 to 2.64 seconds of generation**. For two people alternating between long chats, saving each person's reusable prompt state made an even larger difference to waiting time.
+
+| Model | Hardware | Active context | Serving |
+|:---|:---|:---|:---|
+| Muse Glimmer 1.5 30B · INT4 Q4_K | 3 × 16 GiB PCIe P100 · 150 W limit each | 896K · 917,504 tokens · F16 KV | Q4_K DFlash · streaming · images · silent video |
 
 ## Original Scream vs. Duet Quick RC2
 
-**Coding was 40.6% faster and three chat tasks together were 41.0% faster** on the latest comparable RC2 runs. Both configurations used Muse Glimmer 1.5 30B INT4, Q4_K DFlash, F16 KV and 150 W limits per P100. Original Scream used two cards for text at 768K, with the third reserved for vision. RC2 used all three cards for text at 896K.
+The original text engine used two GPUs and 768K context. RC2 uses three and 896K. Both used the same model weights, draft model, cache precision and configured power limits. The archived requests match, although template dates, warmups and generated answers can differ. These results compare the two complete systems.
 
-Rates are tokens per second. Higher is better. Counts show measured repetitions for original Scream / RC2. The change column uses unrounded rates.
+All rates are **tokens per second**. Runs are listed as original / RC2. Generation includes reasoning. Only the prompt processing row measures prefill.
 
-| Workload | Original · 2 GPUs | RC2 · 3 GPUs | Change | Runs |
-|---|---:|---:|---:|---:|
-| **Coding** · 149 of 336 input tokens cached | 138.04 | **194.04** | **+40.56%** | 2 / 5 |
+<!-- rates:start -->
+
+**RC2** · 2026-12-28 · [engine source](https://github.com/calebhren/muse-triple-p100/tree/4f38c730eee26dfede05fe18a21f685a75a9ecd5)
+
+![Original Scream and RC2 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
+
+| Workload | Original Scream | RC2 | Change | Runs |
+|:---|---:|---:|---:|---:|
+| **Coding · 149 of 336 cached** | 138.04 | 194.04 | **+40.56%** | 2 / 5 |
 | Coding · 335 of 336 cached | 138.12 | 193.49 | +40.08% | 2 / 5 |
-| **Chat** · dialogue, advice and explanation pooled | 80.99 | **114.19** | **+40.99%** | 6 / 6 |
+| **Chat · three tasks pooled** | 80.99 | 114.19 | **+40.99%** | 6 / 6 |
 | Dialogue | 85.23 | 120.29 | +41.14% | 2 / 2 |
 | Casual advice | 74.25 | 104.93 | +41.33% | 2 / 2 |
 | Explanation | 84.46 | 118.62 | +40.45% | 2 / 2 |
@@ -27,26 +37,19 @@ Rates are tokens per second. Higher is better. Counts show measured repetitions 
 | Ring buffer lookup | 125.93 | 175.48 | +39.35% | 1 / 1 |
 | Cache rewind | 158.67 | 197.67 | +24.58% | 1 / 1 |
 | 13-token answer | 146.73 | 194.03 | +32.24% | 1 / 1 |
-| Image answer · generation only | 117.79 | 165.62 | +40.60% | 1 / 1 |
-| **54,008-token prompt** · prefill | 427.18 | **538.48** | **+26.05%** | 1 / 1 |
+| Image answer · decode only | 117.79 | 165.62 | +40.60% | 1 / 1 |
+| **54K prompt processing** | 427.18 | 538.48 | **+26.05%** | 1 / 1 |
 | 54K answer | 91.16 | 126.37 | +38.63% | 1 / 1 |
 | 54K cached answer | 96.33 | 129.91 | +34.85% | 20 / 20 |
 
-**Why you may also see 203 tok/s.** The [packaged RC2 test](PARKING_RESULTS.md) measured **203.46 tok/s** on the December 26 coding fixture. The table uses the December 28 suite for consistent coverage. The [date experiment](RESULTS.md) shows how a single template token can change draft acceptance. These are historical comparisons, and a specific prompt can be faster or slower.
+<!-- rates:end -->
+
+The chat mix pools dialogue, casual advice and explanation. The postcard is one sampled reply per build, with two extra input tokens cached on RC2. The image row measures generation after encoding. [Timing definitions, per-run data and limitations](docs/BENCHMARKS.md)
+
+**Where did the 203 tok/s run go?** The [packaged test](PARKING_RESULTS.md) reached **203.46 tok/s** with the December 26 prompt date. The table uses the December 28 suite. Changing a single date token can change which draft tokens the model accepts. [The controlled date comparison](RESULTS.md) explains why both numbers are useful.
 
 <details>
-<summary>How we compared the runs</summary>
-
-The original December 23 fixture used the archived `og23short` and `og23long` runs. For RC2, the 512-token tasks use `SuppPark` with a 1 GiB checkpoint ceiling. Postcard, cache, image and long-context checks use `QualPark` with the same engine and an 800 MiB ceiling. Both are pre-deployment validation runs. The table excludes warmups. The three chat tasks produced 3,072 tokens in 37.931 s on original Scream and 26.904 s on RC2.
-
-For each row we checked the request hash and total input token count against the original. Template dates and warmup sequences differed. The postcard reused 151 input tokens on RC2 and 149 on the original. All other listed cache counts matched. The single postcard result is too small a sample to establish a general change in sampled chat.
-
-Generation includes reasoning tokens and excludes prompt processing, queueing and image encoding. Individual rows average per-request rates. The chat aggregate divides total generated tokens by total decode seconds. Changes use 100 × (new / original − 1). The ring lookup produced 96 versus 67 tokens and long retrieval produced 77 versus 82. Repeated runs of one prompt do not measure reasoning quality. See [parking and integrity tests](PARKING_RESULTS.md) for separate correctness and two-user latency checks.
-
-</details>
-
-<details>
-<summary>Original comparison table · same December 23 template date on both builds</summary>
+<summary>Earlier comparison · the same December 23 template date on both engines</summary>
 
 This earlier comparison used **Flow 896K** on three cards. It includes both turns of the multi-turn test, which the latest RC2 panel omitted. The five-task result therefore covers a different mix from the three-task RC2 row above.
 
@@ -72,38 +75,39 @@ This earlier comparison used **Flow 896K** on three cards. It includes both turn
 
 </details>
 
-## Architecture
+## How the third GPU helps
 
-- The 52-layer engine splits the 19,968-wide FFN into three 6,656-wide parts. The noncompact attention path assigns 12, 12 and 8 query heads and rotates the rank that spans both KV groups on global layers. The vocabulary and DFlash also use three GPUs.
-- The wrapper streams one generation at a time. Two authenticated owners can each keep one guarded prompt prefix. The generic pool stays off. RC2 reuses eligible prefixes within each guarded owner slot. Owner routing, the title-specific effort rule and the cache admission tests are specific to this fork.
-- Still images and silent video frame pairs use a separate projector process. Its deadline is per image or pair. Production model paths, boot helpers, model weights, desktop integration and credentials are excluded.
+![One sliding-window layer has three equal FFN partitions and query-head counts of 12, 12 and 8. Rank two reads both KV groups.](docs/assets/partition.svg)
 
-## Build and check locally
+**Split what divides evenly.** Each of the 52 layers has 19,968 feed-forward channels. Every GPU computes 6,656, including the gate, up and down projections. The output vocabulary and the DFlash drafter also span all three cards.
 
-Use Linux, CUDA 12.9 on PATH with sm_60 compilation support, GNU C++ 13, Python 3.12 and binutils. The inherited compiler guard requires 29 GiB available at startup and stops the build below 20 GiB. Use a separate build host if the inference server has less RAM.
+**Keep attention local.** The model has 32 query heads and two key/value groups. The 12 / 12 / 8 arrangement gives each rank the KV state its queries need. For global layers, the loader rotates which rank needs both groups. The placement is fixed when weights load.
 
-    mkdir -p build
-    MG_SASSFIX=0 bash engine-mg/build.sh "$PWD/build/plain"
-    MG_SASSFIX=1 bash engine-mg/build.sh "$PWD/build/fixed"
-    python3 -m unittest discover -s tests
-    python3 tests/parking_budget.py
-    (cd build && cuobjdump -xelf sm_60 plain && cuobjdump -xelf sm_60 fixed)
-    python3 tests/audit_cubin.py build/plain.2.sm_60.cubin build/fixed.2.sm_60.cubin
-    python3 engine-mg/tools/sassfix_hazards.py build/plain.2.sm_60.cubin build/fixed.2.sm_60.cubin
+**Spend less time waiting.** The engine chooses verification kernels by how many candidate tokens it needs to check. It combines partial results over PCIe and checks incoming data in groups. The target model still verifies the proposed tokens. [Read the design and experiments](docs/ENGINEERING.md)
 
-Confirm the extracted filenames with cuobjdump on other toolchains. Use new output filenames. The default build uses plain nvcc. The optimized build uses a fresh plan cache and validates the disassembly. Never enable Python optimization flags when running these checks. The standalone permutation tool is excluded from both builds.
+## What changes when two people share the server?
 
-## Optional helpers
+The server generates one answer at a time. RC2 keeps one reusable text prefix per authenticated owner, subject to memory pressure. When another user finishes, a returning user can skip most of the work of reading their conversation again.
 
-Use [llama.cpp](https://github.com/ggml-org/llama.cpp) at 7e99755453eb8bde3054c969bc737ae8c5433268. LLAMA_CPP points to its absolute directory. The local checks used existing shared builds under build-cpu/bin and build-cuda60/bin. Use GGML_NATIVE=OFF with AVX2/F16C and without AVX512 for the target CPU. The GPU build requires sm_60, GGML_CUDA_FORCE_CUBLAS=ON and the mtmd library. Use the [llama.cpp license](https://github.com/ggml-org/llama.cpp/blob/7e99755453eb8bde3054c969bc737ae8c5433268/LICENSE) when redistributing dependencies.
+| Matched two-user workload | RC1 | RC2 engine · 1 GiB per owner |
+|:---|---:|---:|
+| First token on A's return | 15.95 s | 2.02 s |
+| First token on B's queued return | 43.52 s | 5.11 s |
+| **Both responses complete** | **44.12 s** | **5.72 s** |
+| Six requests including cold opens | 130.70 s | 54.52 s |
 
-    (cd engine-mg/serve/tokenizer && bash build.sh "$LLAMA_CPP")
-    bash engine-mg/serve/build-vision.sh "$LLAMA_CPP" build/vis3
+B arrived about 180 ms after A. Both prompts were synthetic, with 9,216 and 15,361 input tokens. Saving the first checkpoint added about 0.4–0.5 s per cold open. Solo generation stayed essentially flat. The largest measured checkpoint held **18,432 tokens per owner**. The client still sends conversation history, and the full 896K context stays available on a cache miss. [Memory safeguards and stress tests](PARKING_RESULTS.md)
 
-The wrapper requires gguf-py and Jinja2. The isolated decoder imports PyAV and Pillow from a sibling deps directory or the Python environment. CPU decode checks used av 19.1.0 and Pillow 13.0.0. Supply matching runtime library directories under MG_RUNTIME/lib and MG_RUNTIME/lib-cuda separately. Never serve using CUDA link stubs. [Tokenizer validation](engine-mg/serve/tokenizer/README.md) covers shadow mode.
+## Verification and limits
 
-Historical layout, to be rechecked against actual topology before deployment, used PCI bus order, text ranks outer/outer/middle and vision ranks middle/outer/outer. Split vision used MG_SPLIT_VISION=1, GGML_CUDA_DEVICES=1, VISION_0=340 and VISION_2=860 with FP32 projector computation. The historical 1,588 MiB allocation left 388 MiB on the middle GPU. Do not rely on the helper defaults. The engine used MG_CHUNK=1024 with MG_BOUNDARY=4, MG_SHARED_SNAP=0 and MG_PARK_MIB=0. The new wrapper enforces those isolation settings for its child and rejects MG_READ_POWER. Preserve the production profile's remaining dispatch options when testing. The wrapper requires explicit context configuration for 896K. Use candidate.sh from the extracted package to launch manually. No automatic installer is included.
+All 44 integrity responses matched the earlier corrected three-GPU reference, including the same missed coding problem. Both scored **43/44**. Across two launches, 112 named checks and 113 prompt/final logit hash pairs matched. Tests included seeded sampling, tools, cache rewind, images, reversed silent clips and retrieval at 54,008 tokens. We did not fill the entire 896K context or establish identical output across every possible two- and three-GPU run.
 
-## Provenance
+## Working with the project
 
-Based on Scream-P100 c97ef299230cb0e911e35a5bea4f7be1946e0a2a with local three-way changes and selective ports through 5d92a63336242bdd98d2914f59cfeef54f727c50. See LICENSE and the full original upstream NOTICE.md. Some upstream notice paths refer to files outside this source subset. Do not include user histories, keys, weights, server configuration or private captures in a public release.
+- **Run it** with the [Linux setup guide](SETUP.md). Bring compatible runtime libraries, model files, a projector and your own credentials. Check peer access and card order before serving.
+- **Build it** with the [CUDA 12.9 and SM60 instructions](docs/BUILD.md). The inference host can run the packaged engine with less memory than the compiler needs.
+- **Improve it** using the [benchmark protocol](docs/BENCHMARKS.md#updating-the-results) and [release history](docs/RELEASES.md). Keep the original baseline and record regressions alongside wins.
+
+## Credits
+
+This fork builds on [Megla123/Scream-P100 at c97ef29](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a) with selected changes through [5d92a63](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50). The comparison above refers to our archived setup. Upstream continues to evolve. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md) for attribution.
