@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">
-<title id="title">Generation speed on PCIe P100s</title>
+<title id="title">Muse Triad generation speed on PCIe P100s</title>
 <desc id="desc">Changes in tokens per second. Coding +40.0%, Reasoning +38.5%, 54K cached +34.6%, Chat mix +40.5%, Postcard* -2.7%. Detailed results below.</desc>
 <rect width="1120" height="522" rx="18" fill="#0c192b"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">
@@ -8,7 +8,7 @@
 <rect x="555" y="37" width="16" height="16" rx="3" fill="#94abc4"/>
 <text x="582" y="52" font-size="19">Original · 2 GPUs</text>
 <rect x="814" y="37" width="16" height="16" rx="3" fill="#64e3bf"/>
-<text x="841" y="52" font-size="19">RC3 · 3 GPUs</text>
+<text x="841" y="52" font-size="19">Muse Triad RC3 · 3 GPUs</text>
 <path d="M236.0 111V451" stroke="#293e54"/>
 <text x="236.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">0</text>
 <path d="M386.5 111V451" stroke="#293e54"/>

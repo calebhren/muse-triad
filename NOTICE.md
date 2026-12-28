@@ -1,4 +1,4 @@
-# Muse Triple P100 attribution
+# Muse Triad attribution
 
 This repository adapts the Muse Glimmer engine and selected helpers from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a), with selected later changes through [5d92a63](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50). The upstream [MIT license](LICENSE) and attribution are retained. The upstream notice below describes the larger parent project. Paths and first-person references in that notice refer to the parent tree. Only the Muse stack and its supporting code are included here.
 

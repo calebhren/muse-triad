@@ -1,4 +1,4 @@
-# Engineering Duet Quick for three PCIe P100s
+# Engineering Muse Triad for three PCIe P100s
 
 [Overview](../README.md) · [Measurements](BENCHMARKS.md) · [Build](BUILD.md) · [Source](../engine-mg/src)
 
@@ -8,7 +8,7 @@ A third accelerator can increase throughput only when the time it saves exceeds 
 
 The reference is the dual-text configuration we measured from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a). We kept the upstream Muse model implementation, quantized operations and DFlash approach as the starting point. We also carried later upstream fixes into the fork. The table describes the configurations in this experiment. It makes no claim about the speed or feature set of upstream HEAD.
 
-| Component | Archived configuration | Duet Quick RC3 |
+| Component | Archived configuration | Muse Triad · Duet Quick RC3 |
 |:---|:---|:---|
 | Text compute | Two outer cards | All three cards participate in each layer |
 | Vision | Third card allocated to the encoder | Split encoder with a separate worker and per-item timeout |

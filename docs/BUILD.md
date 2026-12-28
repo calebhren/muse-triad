@@ -1,4 +1,4 @@
-# Build and check locally
+# Muse Triad component builds and local checks
 
 Run from the repository root. For the complete RC3 build and launch procedure, use [source setup](../SETUP.md).
 

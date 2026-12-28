@@ -1,6 +1,8 @@
-# Release history
+# Muse Triad release history
 
 [Project overview](../README.md) · [Update protocol](BENCHMARKS.md#updating-the-results) · [Install](../SETUP.md)
+
+Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
 ## Duet Quick RC3 · December 28, 2026
 
@@ -16,7 +18,7 @@ For rollback, keep a complete earlier runtime and launch profile. A smaller ceil
 
 ## Duet Quick RC2 · December 28, 2026
 
-[Source](https://github.com/calebhren/muse-triple-p100/tree/4f38c730eee26dfede05fe18a21f685a75a9ecd5) · [Timing data](benchmarks/rc2.csv) · [Detailed results](../PARKING_RESULTS.md)
+[Source](https://github.com/calebhren/muse-triad/tree/4f38c730eee26dfede05fe18a21f685a75a9ecd5) · [Timing data](benchmarks/rc2.csv) · [Detailed results](../PARKING_RESULTS.md)
 
 **What changed.** The two authenticated owners can each park one compatible text prefix in RAM. The launcher chooses a 1 GiB ceiling per owner when host checks pass. The ceiling is an upper bound, with no up-front 2 GiB reservation. The same slot handles the existing short-prefix path. The generic shared pool stays off.
 
@@ -30,7 +32,7 @@ For rollback, keep a complete earlier runtime and launch profile. A smaller ceil
 
 ## Duet Quick RC1 · December 28, 2026
 
-[Source](https://github.com/calebhren/muse-triple-p100/tree/55de04d51a0c38872d826933749d233dbf7db2dd) · [Date comparison](../RESULTS.md) · [Pascal review](../REVIEW.md)
+[Source](https://github.com/calebhren/muse-triad/tree/55de04d51a0c38872d826933749d233dbf7db2dd) · [Date comparison](../RESULTS.md) · [Pascal review](../REVIEW.md)
 
 RC1 carried the conservative Pascal scheduling corrections, owner-scoped tokenizer reuse, the vision watchdog and explicit per-thread dates. Controlled reruns showed how a change of date in the prompt could move coding throughput by roughly 4-5% on the same build. RC1 retained the short-prefix checkpoints. Extended parking remained experimental.
 

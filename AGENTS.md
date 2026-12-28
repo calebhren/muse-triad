@@ -1,4 +1,6 @@
-# Maintaining the release documentation
+# Maintaining the Muse Triad release documentation
+
+Use **Muse Triad** for the project, **Muse Glimmer 1.5 30B** for the model and the original release names for historical builds. Keep the [logo](docs/assets/triad.svg) and [project banner](docs/assets/muse-triad.svg) consistent.
 
 When you change the recommended release, measured performance, hardware requirements or serving behavior, update the project page in the same change. Use [the benchmark protocol](docs/BENCHMARKS.md#updating-the-results).
 

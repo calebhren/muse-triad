@@ -1,12 +1,12 @@
-![Muse Glimmer 1.5 30B INT4 on three NVIDIA Tesla P100s](docs/assets/muse.svg)
+![Muse Triad — Three Teslas. One Muse. Glimmer 1.5 30B INT4 on three Tesla P100s.](docs/assets/muse-triad.svg)
 
-# Muse Glimmer 1.5 30B on three Tesla P100s
+# Muse Triad
 
 [Build and run](SETUP.md) · [How it works](docs/ENGINEERING.md) · [Benchmark data](docs/BENCHMARKS.md) · [Release history](docs/RELEASES.md) · [Upstream Scream-P100](https://github.com/Megla123/Scream-P100)
 
-**Duet Quick** is a dedicated inference engine for **Muse Glimmer 1.5 30B INT4**. It runs one model across three 16 GiB PCIe P100s. All three cards work on text generation. The same configuration handles reasoning, tools, images and silent video.
+**Muse Triad** runs **Muse Glimmer 1.5 30B INT4** across three 16 GiB NVIDIA Tesla P100s. All three cards participate in text generation. The same engine handles reasoning, tool calls, images and silent video.
 
-This repository contains the Muse engine and its serving stack. It grew from the [Muse implementation in Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg). For other model families, hardware profiles or the upstream multi-engine installer, use [Scream-P100](https://github.com/Megla123/Scream-P100).
+The project builds on the [Muse implementation in Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg). For other model families, hardware profiles or the upstream multi-engine installer, use [Scream-P100](https://github.com/Megla123/Scream-P100).
 
 | Component | Tested configuration |
 |:---|:---|
@@ -15,7 +15,7 @@ This repository contains the Muse engine and its serving stack. It grew from the
 | Context | 896K allocated · 917,504 tokens · F16 key/value cache |
 | Runtime | Linux x86-64 · NVIDIA R580 · CUDA 12.9 · Pascal SM60 |
 | Server | Authenticated loopback HTTP · streaming · two owners · one active generation |
-| Current build | [Duet Quick RC3](RC3.md) · [source and setup](SETUP.md) · bring compatible weights and the vision projector |
+| Current build | [Duet Quick RC3](RC3.md) · [Source release](https://github.com/calebhren/muse-triad/releases/tag/rc3) · Supply your own weights and vision projector |
 
 ## Why a third P100?
 
@@ -34,19 +34,19 @@ On the broader test suite, the time to generate 512 coding tokens fell from **3.
 
 [Follow a token through the engine](docs/ENGINEERING.md) · [Explore the source](engine-mg/src) · [Read the Pascal kernel review](REVIEW.md)
 
-## Original Scream vs. Duet Quick
+## Original Scream vs. Muse Triad
 
-Our archived **two-GPU Muse text configuration** used 768K context. RC3 uses three GPUs and 896K. Both used the same target weights, draft model, KV precision and power settings. The comparison measures the combined engine changes on this machine against the archived upstream revision.
+Our archived **two-GPU Muse text configuration** used 768K context. **Duet Quick RC3**, the current Muse Triad release, uses three GPUs and 896K. Both used the same target weights, draft model, KV precision and power settings. The comparison measures the combined engine changes on this machine against the archived upstream revision.
 
 Rates are in **tokens per second**. Runs are listed as original / RC3. Generation includes reasoning and excludes the prompt pass. The 54K prompt processing row measures prefill.
 
 <!-- rates:start -->
 
-**RC3** · 2026-12-28 · [engine source](https://github.com/calebhren/muse-triple-p100/tree/b50f6178d2ed182d02e618f77373fca6b017244e)
+**RC3** · 2026-12-28 · [engine source](https://github.com/calebhren/muse-triad/tree/b50f6178d2ed182d02e618f77373fca6b017244e)
 
-![Original Scream and RC3 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
+![Original Scream and Muse Triad RC3 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
 
-| Workload | Original Scream | RC3 | Change | Runs |
+| Workload | Original Scream | Muse Triad RC3 | Change | Runs |
 |:---|---:|---:|---:|---:|
 | **Coding · 149 of 336 cached** | 138.04 | 193.28 | **+40.01%** | 2 / 5 |
 | Coding · 335 of 336 cached | 138.12 | 192.69 | +39.50% | 2 / 5 |

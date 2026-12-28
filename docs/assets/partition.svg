@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-labelledby="title desc">
-<title id="title">How a sliding attention layer is split</title>
+<title id="title">How Muse Triad splits a sliding attention layer</title>
 <desc id="desc">Three ranks compute 6,656 feed-forward channels each. Ranks zero and one cover twelve query heads each. Rank two spans the middle eight heads and reads both KV groups. The three ranks combine partial results over PCIe.</desc>
 <rect width="1120" height="430" rx="18" fill="#0c192b"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#f4f9ff">

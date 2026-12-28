@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Muse Triad · Three Tesla P100s</title>
+  <rect width="128" height="128" rx="25" fill="#0a1528"/>
+  <g id="triad" transform="translate(64 72)" fill-rule="evenodd">
+    <path transform="rotate(0)" fill="#5fc7ff" d="M-50 32 L-37.3 10 H13.5 L26.2 32 Z M-28 27h4l3-5h-4z M-20 27h4l3-5h-4z M-12 27h4l3-5h-4z"/>
+    <path transform="rotate(120)" fill="#76f3d1" d="M-50 32 L-37.3 10 H13.5 L26.2 32 Z M-28 27h4l3-5h-4z M-20 27h4l3-5h-4z M-12 27h4l3-5h-4z"/>
+    <path transform="rotate(240)" fill="#b2adff" d="M-50 32 L-37.3 10 H13.5 L26.2 32 Z M-28 27h4l3-5h-4z M-20 27h4l3-5h-4z M-12 27h4l3-5h-4z"/>
+  </g>
+</svg>

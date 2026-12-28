@@ -1,6 +1,6 @@
-# Muse Glimmer 1.5 30B on three P100s · Duet Quick RC3
+# Muse Triad · Duet Quick RC3
 
-This release targets the INT4 Q4_K Muse model and Q4_K DFlash draft on three 16 GiB PCIe P100s. The launch profile sets a 917,504-token context and keeps F16 KV. Model files and runtime libraries are separate.
+This release targets Muse Glimmer 1.5 30B INT4 Q4_K and Q4_K DFlash draft on three 16 GiB PCIe P100s. The launch profile sets a 917,504-token context and keeps F16 KV. Model files and runtime libraries are separate.
 
 RC3 preserves the three-way inference path, cached tokenizer, title handling, date input and vision watchdog of RC2. Its main change is how it saves a conversation prefix in host RAM when two authenticated users alternate.
 

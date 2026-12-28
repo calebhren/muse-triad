@@ -1,12 +1,12 @@
-# Benchmark protocol
+# Muse Triad benchmark protocol
 
-[Front-page results](../README.md#original-scream-vs-duet-quick) · [Timing records](benchmarks/rc3.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
+[Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc3.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
 
 ## How to read the comparison
 
 The question was whether a third PCIe P100 could earn its place in a text-serving machine. We compared the original two-card text configuration against the complete three-card engine on the same host. This measures the effect of the hardware layout, kernels, planner and serving changes together. It cannot isolate the contribution of the third card alone. For smaller controlled experiments, see [engineering notes](ENGINEERING.md#which-changes-earned-their-place).
 
-| Setting | Original Scream | Duet Quick RC3 |
+| Setting | Original Scream | Muse Triad · Duet Quick RC3 |
 |:---|:---|:---|
 | Physical hardware | 3 × 16 GiB Tesla P100 PCIe | Same |
 | Text / vision | 2 text cards, 1 vision card | 3 text cards, split vision |
@@ -27,7 +27,7 @@ The host used a Core i7-5930K, about 15.5 GiB usable RAM, 4 GiB swap and stock N
 
 **RC2 archive.** The short 512-token cases came from `SuppPark` with a 1 GiB ceiling per owner. The postcard and remaining cases came from `QualPark` with an 800 MiB ceiling. Both ran the RC2 engine. The latter run omitted two explanation requests. The separate short panel covered them. Warmups and cache-reset calls are excluded from both datasets. The original runs had fewer warmups.
 
-Requests went through a local authenticated HTTP wrapper. Each measured row passed the workload's output and cache checks. Before export we compared request hashes and total input counts against the original. A request hash covers the caller's request. The server injects a date when formatting the model input. As a result, the model can see different rendered tokens even with the same request hash. The [December 23 comparison](../README.md#original-scream-vs-duet-quick) under the results table preserves the earlier Flow comparison with a matched template date. It uses five chat tasks, including a first turn and follow-up that the RC3 panel omitted.
+Requests went through a local authenticated HTTP wrapper. Each measured row passed the workload's output and cache checks. Before export we compared request hashes and total input counts against the original. A request hash covers the caller's request. The server injects a date when formatting the model input. As a result, the model can see different rendered tokens even with the same request hash. The [December 23 comparison](../README.md#original-scream-vs-muse-triad) under the results table preserves the earlier Flow comparison with a matched template date. It uses five chat tasks, including a first turn and follow-up that the RC3 panel omitted.
 
 No prompts, model outputs, authentication data or account identifiers are in the timing CSV. It reproduces the arithmetic and graphics. Replaying the exact model requests requires the original private fixtures.
 

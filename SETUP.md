@@ -1,8 +1,8 @@
-# Build and run Muse Glimmer 1.5 30B on Linux
+# Build and run Muse Triad on Linux
 
 [Overview](README.md) · [Component build notes](docs/BUILD.md) · [RC3 behavior](RC3.md)
 
-The public checkout contains the three-card Muse engine, serving scripts and timing records. Supply your own weights, CUDA, llama.cpp libraries and credentials.
+The public checkout contains the three-card engine for Muse Glimmer 1.5 30B INT4, serving scripts and timing records. Supply your own weights, CUDA, llama.cpp libraries and credentials.
 
 ## Check the hardware
 
@@ -18,8 +18,8 @@ Install CUDA Toolkit 12.9 under `/usr/local/cuda-12.9`, GNU C++ 13, CMake, binut
 set -eu
 umask 077
 export PATH="/usr/local/cuda-12.9/bin:$PATH"
-git clone https://github.com/calebhren/muse-triple-p100.git
-cd muse-triple-p100
+git clone https://github.com/calebhren/muse-triad.git
+cd muse-triad
 git checkout rc3
 export BASE="$HOME/duet-rc3"
 mkdir "$BASE"
@@ -36,6 +36,8 @@ cmake --build "$LLAMA_CPP/build-cuda60" --target mtmd -j 2
 export APP="$BASE/duet-quick-rc3"
 bash tools/package_rc3.sh "$APP"
 ```
+
+The RC3 tag pins the tested release. Its original documentation uses the former repository name. Use [the current setup guide](https://github.com/calebhren/muse-triad/blob/main/SETUP.md) for the latest links.
 
 The script requires a new output directory. It builds the engine with the corrected Pascal optimization pass, links the helpers, creates a local checksum manifest and tests both launch scripts offline. Keep compiled files private because they can contain local paths. The manifest detects changes after the build.
 

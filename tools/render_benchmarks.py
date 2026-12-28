@@ -83,7 +83,7 @@ def chart(info, results):
     w = 602 / ceiling
     names = ", ".join(f"{name} {results[k][2]:+.1f}%" for k, name in PLOT.items())
     a = ['<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">',
-         '<title id="title">Generation speed on PCIe P100s</title>',
+         '<title id="title">Muse Triad generation speed on PCIe P100s</title>',
          f'<desc id="desc">Changes in tokens per second. {names}. Detailed results below.</desc>',
          '<rect width="1120" height="522" rx="18" fill="#0c192b"/>',
          '<g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">',
@@ -92,7 +92,7 @@ def chart(info, results):
          '<rect x="555" y="37" width="16" height="16" rx="3" fill="#94abc4"/>',
          '<text x="582" y="52" font-size="19">Original · 2 GPUs</text>',
          '<rect x="814" y="37" width="16" height="16" rx="3" fill="#64e3bf"/>',
-         f'<text x="841" y="52" font-size="19">{label} · 3 GPUs</text>']
+         f'<text x="841" y="52" font-size="19">Muse Triad {label} · 3 GPUs</text>']
     for tick in range(0, 5):
         x = 236 + 602*tick/4
         a.append(f'<path d="M{x} 111V451" stroke="#293e54"/>')
@@ -117,9 +117,9 @@ def chart(info, results):
 
 def table(info, results):
     label = info["label"]
-    s = [START, "", f"**{label}** · {info['date']} · [engine source](https://github.com/calebhren/muse-triple-p100/tree/{info['source']})", "",
-         f"![Original Scream and {label} generation rates. The next table gives each measurement.](docs/assets/throughput.svg)", "",
-         f"| Workload | {info['baseline']} | {label} | Change | Runs |", "|:---|---:|---:|---:|---:|"]
+    s = [START, "", f"**{label}** · {info['date']} · [engine source](https://github.com/calebhren/muse-triad/tree/{info['source']})", "",
+         f"![Original Scream and Muse Triad {label} generation rates. The next table gives each measurement.](docs/assets/throughput.svg)", "",
+         f"| Workload | {info['baseline']} | Muse Triad {label} | Change | Runs |", "|:---|---:|---:|---:|---:|"]
     for k, title in ROWS.items():
         old, new, gain, n, m = results[k]
         change = f"{gain:+.2f}%".replace("-", "−")
