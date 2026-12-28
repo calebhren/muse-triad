@@ -1,12 +1,76 @@
 # Muse Glimmer on three Tesla P100s
 
-[Set up a new machine](SETUP.md) | [Private RC2 release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) | [Benchmark results](PARKING_RESULTS.md)
+[Set up a new machine](SETUP.md) | [Private RC2 release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) | [Throughput](#original-scream-vs-duet-quick-rc2) | [Parking and integrity](PARKING_RESULTS.md)
 
 Private Duet Quick 896K implementation, based on [Scream-P100](https://github.com/Megla123/Scream-P100). The release target is three 16 GiB PCIe P100s, full peer access, INT4 Q4_K target and DFlash weights, F16 KV, 917,504 total context tokens and the existing external 150 W limits. No driver modifications are part of this project.
 
 This private [Duet Quick RC2](RC2.md) package carries forward the guarded Pascal build, owner-scoped tokenizer, vision watchdog and per-thread date support. It adds [owner-isolated conversation checkpoints](PARKING_RESULTS.md) with a guarded 1 GiB ceiling per identity. The generic pool remains disabled. See [RC1 measurements](RESULTS.md) for the prior release. No production deployment is implied.
 
 The release directory contains the profile and local launcher template. The private runtime package additionally supplies the verified binaries, wrapper, decoder and manifest. The source checkout alone cannot start the model. Keep the original model paths, external authentication, Python environment, libraries, projector and decoder dependencies separate.
+
+## Original Scream vs. Duet Quick RC2
+
+**Coding was 40.6% faster and three chat tasks together were 41.0% faster** on the latest comparable RC2 runs. Both configurations used Muse Glimmer 1.5 30B INT4, Q4_K DFlash, F16 KV and 150 W limits per P100. Original Scream used two cards for text at 768K, with the third reserved for vision. RC2 used all three cards for text at 896K.
+
+Rates are tokens per second. Higher is better. Counts show measured repetitions for original Scream / RC2. The change column uses unrounded rates.
+
+| Workload | Original · 2 GPUs | RC2 · 3 GPUs | Change | Runs |
+|---|---:|---:|---:|---:|
+| **Coding** · 149 of 336 input tokens cached | 138.04 | **194.04** | **+40.56%** | 2 / 5 |
+| Coding · 335 of 336 cached | 138.12 | 193.49 | +40.08% | 2 / 5 |
+| **Chat** · dialogue, advice and explanation pooled | 80.99 | **114.19** | **+40.99%** | 6 / 6 |
+| Dialogue | 85.23 | 120.29 | +41.14% | 2 / 2 |
+| Casual advice | 74.25 | 104.93 | +41.33% | 2 / 2 |
+| Explanation | 84.46 | 118.62 | +40.45% | 2 / 2 |
+| Reasoning and code | 105.65 | 147.09 | +39.22% | 2 / 2 |
+| Seeded postcard · temperature 0.7, approximate | 96.69 | 93.56 | −3.23% | 1 / 1 |
+| Ring buffer lookup | 125.93 | 175.48 | +39.35% | 1 / 1 |
+| Cache rewind | 158.67 | 197.67 | +24.58% | 1 / 1 |
+| 13-token answer | 146.73 | 194.03 | +32.24% | 1 / 1 |
+| Image answer · generation only | 117.79 | 165.62 | +40.60% | 1 / 1 |
+| **54,008-token prompt** · prefill | 427.18 | **538.48** | **+26.05%** | 1 / 1 |
+| 54K answer | 91.16 | 126.37 | +38.63% | 1 / 1 |
+| 54K cached answer | 96.33 | 129.91 | +34.85% | 20 / 20 |
+
+**Why you may also see 203 tok/s.** The [packaged RC2 test](PARKING_RESULTS.md) measured **203.46 tok/s** on the December 26 coding fixture. The table uses the December 28 suite for consistent coverage. The [date experiment](RESULTS.md) shows how a single template token can change draft acceptance. These are historical comparisons, and a specific prompt can be faster or slower.
+
+<details>
+<summary>How we compared the runs</summary>
+
+The original December 23 fixture used the archived `og23short` and `og23long` runs. For RC2, the 512-token tasks use `SuppPark` with a 1 GiB checkpoint ceiling. Postcard, cache, image and long-context checks use `QualPark` with the same engine and an 800 MiB ceiling. Both are pre-deployment validation runs. The table excludes warmups. The three chat tasks produced 3,072 tokens in 37.931 s on original Scream and 26.904 s on RC2.
+
+For each row we checked the request hash and total input token count against the original. Template dates and warmup sequences differed. The postcard reused 151 input tokens on RC2 and 149 on the original. All other listed cache counts matched. The single postcard result is too small a sample to establish a general change in sampled chat.
+
+Generation includes reasoning tokens and excludes prompt processing, queueing and image encoding. Individual rows average per-request rates. The chat aggregate divides total generated tokens by total decode seconds. Changes use 100 × (new / original − 1). The ring lookup produced 96 versus 67 tokens and long retrieval produced 77 versus 82. Repeated runs of one prompt do not measure reasoning quality. See [parking and integrity tests](PARKING_RESULTS.md) for separate correctness and two-user latency checks.
+
+</details>
+
+<details>
+<summary>Original comparison table · same December 23 template date on both builds</summary>
+
+This earlier comparison used **Flow 896K** on three cards. It includes both turns of the multi-turn test, which the latest RC2 panel omitted. The five-task result therefore covers a different mix from the three-task RC2 row above.
+
+| Workload | Original · 2 GPUs | Flow · 3 GPUs | Change |
+|---|---:|---:|---:|
+| Coding · 149 of 336 cached | 138.04 | 205.24 | +48.68% |
+| Coding · 335 of 336 cached | 138.12 | 205.26 | +48.60% |
+| Chat · five tasks pooled | 81.85 | 115.40 | +40.99% |
+| Dialogue | 85.23 | 114.38 | +34.21% |
+| Casual advice | 74.25 | 105.84 | +42.55% |
+| Explanation | 84.46 | 120.41 | +42.56% |
+| First turn | 82.02 | 121.38 | +47.99% |
+| Follow-up | 89.98 | 130.13 | +44.62% |
+| Reasoning and code | 105.65 | 149.00 | +41.03% |
+| Seeded postcard · approximate | 96.69 | 136.28 | +40.95% |
+| Ring buffer lookup | 125.93 | 161.99 | +28.63% |
+| Cache rewind | 158.67 | 204.94 | +29.16% |
+| 13-token answer | 146.73 | 205.05 | +39.75% |
+| Image answer · generation only | 117.79 | 182.96 | +55.32% |
+| 54K prompt processing | 427.18 | 540.62 | +26.55% |
+| 54K answer | 91.16 | 148.30 | +62.68% |
+| 54K cached answer | 96.33 | 136.13 | +41.31% |
+
+</details>
 
 ## Architecture
 
