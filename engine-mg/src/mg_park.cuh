@@ -31,6 +31,7 @@ struct HostPool {   // page-locked blocks, kept for the next use
     }
 };
 struct Snap {
+    bool target_only = false;
     int pos = 0, hi = 0, d_lo = 0, d_hi = 0, d_top = 0;   // hi: MgServe's (what the rings hold: [hi - cap, hi))
     std::vector<char*> h[3];
 };
@@ -55,7 +56,7 @@ struct Parker {
             std::fclose(f);
             if (kb >= 0) return (int) (kb >> 10);
         }
-        return 32768;
+        return 0; // optional storage fails closed
     }
     Model& M;
     Drafter* dr;
@@ -107,7 +108,7 @@ struct Parker {
                         cp(L.K+a,n),cp(L.V+a,n);
                     }
                 }
-            if (dr)
+            if (dr && !s.target_only)
                 for (auto& L : dr->D[c].L) {
                     const size_t n = (size_t) std::min(D2RING, s.pos + WMAX) * dr->D[c].nk * HD * 2;
                     cp(L.K,n),cp(L.V,n);
@@ -119,14 +120,14 @@ struct Parker {
         for(int c=0;c<3;c++){
             size_t n=0;
             for(auto& L:M.cards[c].L) if(L.swa) n+=size_t(std::min(L.cap,s.pos))*HD*4*L.nk;
-            if(dr) n+=size_t(D2L)*std::min(D2RING,s.pos+WMAX)*dr->D[c].nk*HD*4;
+            if(dr && !s.target_only) n+=size_t(D2L)*std::min(D2RING,s.pos+WMAX)*dr->D[c].nk*HD*4;
             while(s.h[c].size()*HostPool::BLK<n) s.h[c].push_back(pool.get());
         }
     }
     void drop(Snap& s) {
         for (int c = 0; c < 3; ++c) pool.put(s.h[c]);
     }
-    void take(std::vector<Snap>& snaps, int pos, int hi) {
+    void take(std::vector<Snap>& snaps, int pos, int hi, bool target_only=false) {
         if (keep <= 0 || pos < 32) return;
         if (dr) dr->flush();
         for (size_t i = 0; i < snaps.size();)
@@ -134,6 +135,7 @@ struct Parker {
             else ++i;
         while ((int) snaps.size() >= keep) drop(snaps[0]), snaps.erase(snaps.begin());
         Snap s;
+        s.target_only=target_only;
         s.pos = pos, s.hi = hi;
         if (dr) s.d_lo = dr->inj_lo, s.d_hi = dr->inj_hi, s.d_top = dr->top;
         reserve(s);
@@ -143,6 +145,7 @@ struct Parker {
     void restore(Snap& s) {
         if (dr) dr->flush();
         rings(s, false);
+        if (dr && s.target_only) { dr->rewound(0); return; }
         if (dr) dr->inj_lo = s.d_lo, dr->inj_hi = s.d_hi, dr->top = s.d_top, dr->pend = 0;
     }
     // the global layers' rows [0, n) of a conversation

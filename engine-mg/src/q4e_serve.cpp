@@ -1255,6 +1255,7 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
             const double prompt_ms = ms_since(t0);
             char buf[256];
             if (first < 0) {
+                e.finish_request(false);
                 std::snprintf(buf, sizeof buf, "DONE 0 %d %.1f 0.0 cancel 0 0 %d", kept + read, prompt_ms, kept);
                 o.say(buf);
                 std::fprintf(stderr, "q4e serve: prompt read stopped after %d of %d tokens (%d reused)\n", kept + read, total, kept);
@@ -1266,6 +1267,7 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
                 o.say("T " + std::to_string(t));
                 return true;
             }, [&] { return inp->stop_now.load(); }, st);
+            e.finish_request(f!=Finish::cancel && !inp->stop_now.load());
             std::snprintf(buf, sizeof buf, "DONE %d %d %.1f %.1f %s %ld %ld %d", st.generated, total, prompt_ms, st.decode_ms, finish_name(f),
                           st.drafts_accepted, st.drafts_offered, kept);
             o.say(buf);

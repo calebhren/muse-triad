@@ -110,6 +110,7 @@ public:
     virtual void batch_hold() {}
     // before a GEN reads ids: a free slot that holds the start of them may become the engine's own conversation (only the rest is read)
     virtual void select_owner(int,int) {}
+    virtual void finish_request(bool) {}
     virtual int resume_chunks(const int*,int,int p,int) {return p;}
     virtual void batch_adopt(const int* ids, int n) { (void) ids, (void) n; }
     // a request's whole prompt into slot s (a free slot): what it reuses of the engine's own conversation goes in kept; then

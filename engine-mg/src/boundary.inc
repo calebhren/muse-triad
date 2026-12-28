@@ -1,6 +1,7 @@
     // Private process-local text checkpoints. Normal rewind and its snapshot
     // eviction decisions have already run. Never short-circuit final chunks.
     struct Boundary {
+        bool park=false,published=false;
         Conv data;
         int start=0, total=0, owner=0;
         std::vector<unsigned char> origin[3], feat[3];
@@ -42,6 +43,11 @@
         }
         toks=data.toks;
         hi=ss.hi;
+        if(ss.target_only){
+            if(!b.park || hi!=data.nprompt || dr->inj_hi||dr->inj_lo||dr->pend||dr->top)
+                throw std::runtime_error("park restore state");
+            return;
+        }
         dr->rewound(data.nprompt);
         if(hi!=data.nprompt || dr->inj_hi!=ss.d_hi || dr->inj_lo!=ss.d_lo ||
            dr->top!=ss.d_top || dr->pend)throw std::runtime_error("checkpoint state");
@@ -52,6 +58,7 @@
         // The drafter injects only rows [end-3056, end). Re-run precisely
         // those original partial chunks on each rank with the new end.
         dr->rewound(0);
+        if(end-D2RING+2*WMAX>=pos)return;
         for(int j=0;j<3;++j){
             const int base=pos-(3-j)*1024;
             if(base+1024<=end-D2RING+2*WMAX)continue;
@@ -68,6 +75,55 @@
     // Stored cap also budgets scratch and simultaneous retained-prefix comparison.
     static constexpr size_t compact_limit=size_t(800)<<20;
     static constexpr size_t slice=size_t(4)<<20;
+
+    // One optional entry per authenticated owner. Never use the unscoped Parker list.
+    int park_cap = env("MG_OWNER_MIB") ? std::atoi(env("MG_OWNER_MIB")) : 0;
+    unsigned seen_owners=0;
+    long park_writes=-1;
+    int pending_slot=0;
+    bool parking=false;
+    bool enabled() const {return park_cap==800 || park_cap==1024;}
+    static constexpr size_t MiB=size_t(1)<<20;
+    static constexpr size_t slack_bytes=2*MiB; // vector headers, probes and bookkeeping
+    size_t entry_cap() const {return parking ? size_t(park_cap)*MiB : compact_limit;}
+    void finish_request(bool ok) override {
+        if(!pending_slot)return;
+        const int k=pending_slot-1;
+        pending_slot=0;planned=0;
+        if(!ok || !store[k].age || store[k].owner!=live_owner)discard(k);
+        else store[k].published=true;
+    }
+    // The host process supplies the pressure decision; recheck the live reserve at allocation.
+    bool headroom(size_t bytes) {
+        int left=Parker::avail_mib();
+        if(permit!=2 || left<10240 || left<9216+int((bytes+MiB-1)/MiB))return false;
+        long swap=-1;
+        if(auto* f=std::fopen("/proc/meminfo","r")){
+            char line[160];
+            while(std::fgets(line,sizeof line,f))if(std::sscanf(line,"SwapFree: %ld",&swap)==1)break;
+            std::fclose(f);
+        }
+        if(swap<1024*1024)return false;
+        long writes=-1;
+        if(auto* f=std::fopen("/proc/vmstat","r")){
+            char line[160];
+            while(std::fgets(line,sizeof line,f))if(std::sscanf(line,"pswpout %ld",&writes)==1)break;
+            std::fclose(f);
+        }
+        if(writes<0 || (park_writes>=0 && park_writes!=writes))return false;
+        park_writes=writes;
+        return true;
+    }
+    bool park_access(int owner,int pos,int n,const int* ids,int p){
+        auto& b=store[owner-1];
+        if(!b.park || !b.published || !b.age || b.owner!=owner || b.start!=p ||
+           pos<=p || pos>=n || (pos-p)%1024 || pos-p<4096 ||
+           int(b.data.toks.size())!=pos || b.data.snaps.size()!=1 ||
+           b.feat[0].size()!=3*feature_bytes ||
+           !std::equal(b.data.toks.begin(),b.data.toks.end(),ids))return false;
+        const auto& snap=b.data.snaps.front();
+        return snap.target_only && snap.pos==pos && snap.hi==pos;
+    }
     size_t compact_estimate(int pos,int p) {
         size_t need=3*feature_bytes+slice+size_t(pos)*sizeof(int);
         auto rounded=[](size_t n){return ((n+HostPool::BLK-1)/HostPool::BLK)*HostPool::BLK;};
@@ -79,7 +135,7 @@
                 else g+=row*pos;
                 need+=2*row*p;
             }
-            r+=size_t(D2L)*std::min(D2RING,pos+WMAX)*dr->D[c].nk*HD*4;
+            if(!parking)r+=size_t(D2L)*std::min(D2RING,pos+WMAX)*dr->D[c].nk*HD*4;
             need+=rounded(g)+rounded(r);
         }
         return need;
@@ -132,8 +188,15 @@
     bool reserve_optional(size_t count){
         auto& pool=pk.pool;
         size_t was=pool.free_.size();
-        pool.free_.reserve(std::max(count,was));
+        try {pool.free_.reserve(std::max(count,was));}
+        catch(const std::bad_alloc&) {return false;}
         while(pool.free_.size()<count){
+            if(parking && Parker::avail_mib()<9216+32){
+                while(pool.free_.size()>was){
+                    CK(cudaFreeHost(pool.free_.back()));pool.free_.pop_back();pool.total-=HostPool::BLK;
+                }
+                return false;
+            }
             char* mem=nullptr;
             auto err=cudaHostAlloc((void**)&mem,HostPool::BLK,cudaHostAllocPortable);
             if(err==cudaErrorMemoryAllocation){
@@ -150,6 +213,9 @@
     }
     void select_owner(int id,int admission) override {
         if(mode!=4 && mode!=5)return;
+        if(pending_slot)finish_request(false);
+        parking=false;park_writes=-1;
+        if(id==1||id==2)seen_owners|=1u<<(id-1);
         planned=0;
         if(pk.budget || !pk.parked.empty())throw std::runtime_error("isolated serving requires parking disabled");
         if(live_owner!=id || id<=0){
@@ -159,10 +225,13 @@
             if(live_owner)std::fprintf(stderr,"BND owner change\n");
             live_owner=id;
         }
-        permit=admission;
+        permit=admission>=0&&admission<=2?admission:0;
         if(mode!=4)return;
         int available=Parker::avail_mib();
         if(id<1||id>2||permit<=0||available<7168){drop_all();return;}
+        if(enabled() && available<9216){
+            for(int k=0;k<2;++k)if(store[k].park)discard(k);
+        }
         if((permit==1||available<9216)&&store[0].owner&&store[1].owner){
             discard(2-id);
             std::fprintf(stderr,"BND trim to one\n");
@@ -174,17 +243,57 @@
         const bool prior_media=had_image;
         had_image=images;
         if(mode!=4 || owner!=live_owner || owner<1 || owner>2 || permit<=0 || !g_il||!dr||M.compact||pk.budget||pk.keep<1||!imgs_ok(ids,n)||
-           images||prior_media||M.tmax!=1024||p>256||hi>2048||n-p<=4096||n-p>7168||
+           images||prior_media||M.tmax!=1024||p>256||hi>2048||n-p<=4096||
            (int)toks.size()!=p||short_read>=1024||Parker::avail_mib()<7168)return p;
         const double before=now_s();
         orig=p;full_len=n;skip_to=p+((n-p-1)/1024)*1024;
+        const int slot=owner-1;
+        auto& prev=store[slot];
+        const bool multi=enabled() && seen_owners==3;
+        if(multi && park_access(owner,prev.data.nprompt,n,ids,p)){
+            Boundary origin;
+            initial_state(origin,p);
+            if(!p||(origin.origin[0]==prev.origin[0]&&origin.origin[1]==prev.origin[1]&&origin.origin[2]==prev.origin[2])){
+                restore_frame(prev,false);
+                replay(prev,n);
+                prev.age=++tick;
+                std::fprintf(stderr,"PARK hit owner %d origin %d restored %d total %d ms %.3f\n",owner,p,prev.data.nprompt,n,(now_s()-before)*1000);
+                return prev.data.nprompt;
+            }
+        }
+        // RC1 prefixes may cross a chunk boundary on a new turn. Preserve their
+        // original chunk schedule and recompute draft injection against the new end.
+        if(multi && !prev.park && prev.published && prev.owner==owner && prev.age &&
+           prev.start==p && prev.data.nprompt<skip_to && prev.data.nprompt>=p+4096 &&
+           int(prev.data.toks.size())==prev.data.nprompt && prev.data.snaps.size()==1 &&
+           std::equal(prev.data.toks.begin(),prev.data.toks.end(),ids)){
+            Boundary origin;
+            initial_state(origin,p);
+            if(!p||(origin.origin[0]==prev.origin[0]&&origin.origin[1]==prev.origin[1]&&origin.origin[2]==prev.origin[2])){
+                restore_frame(prev,false);
+                replay(prev,n);
+                prev.age=++tick;
+                std::fprintf(stderr,"PARK extended owner %d origin %d restored %d total %d\n",owner,p,prev.data.nprompt,n);
+                return prev.data.nprompt;
+            }
+        }
+        if(n-p>7168){
+            if(!multi || permit!=2 || (prev.owner && !prev.park) || n-p>65536)return p;
+            parking=true;
+            // Save complete target chunks. A far-away suffix needs no preceding
+            // draft rows. Three checked feature blocks suffice for a shorter return.
+            skip_to=std::min(skip_to,p+24*1024);
+            while(skip_to>=p+4096 && compact_estimate(skip_to,p)+slack_bytes>entry_cap())skip_to-=1024;
+            if(skip_to<p+4096 || !headroom(compact_estimate(skip_to,p)+slack_bytes))return p;
+        }
         const size_t need=compact_estimate(skip_to,p);
-        if(need>compact_limit){std::fprintf(stderr,"BND skip budget %zu\n",need);return p;}
+        if(need>entry_cap()){std::fprintf(stderr,"BND skip budget %zu\n",need);return p;}
         std::fprintf(stderr,"BND projected %zu\n",need);
         Boundary start;
         initial_state(start,p);
         for(auto& b:store){
-            if(b.owner!=owner||b.data.nprompt!=skip_to||b.start!=p||
+            if(b.park||!b.published||!b.age||b.data.snaps.size()!=1||int(b.data.toks.size())!=skip_to||
+               b.owner!=owner||b.data.nprompt!=skip_to||b.start!=p||
                !std::equal(b.data.toks.begin(),b.data.toks.end(),ids))continue;
             if(p&&(start.origin[0]!=b.origin[0]||start.origin[1]!=b.origin[1]||start.origin[2]!=b.origin[2]))continue;
             const bool rebuild=b.total!=n;
@@ -222,8 +331,11 @@
         if(early)std::fprintf(stderr,"BND early owner %d available %d\n",owner,available);
         if(store[1-k].owner && !store[k].owner && available<10240)discard(1-k);
         auto& b=store[k];
-        pk.release(b.data);
+        if(enabled())discard(k);
+        else pk.release(b.data);
         b.data=Conv{};
+        b.park=parking;b.published=false;
+        pending_slot=k+1;
         b.owner=owner;b.age=0;b.start=p;b.total=n;
         for(int c=0;c<3;++c){
             b.origin[c]=std::move(start.origin[c]);
@@ -250,26 +362,28 @@
             drop_all();std::fprintf(stderr,"BND low memory\n");return;
         }
         planned=0;
-        if(hi!=skip_to||dr->inj_hi!=skip_to||dr->inj_lo!=full_len-D2RING+2*WMAX||
-           dr->top!=skip_to||dr->pend||int(toks.size())!=skip_to) {
+        const bool no_rows=parking && full_len-D2RING+2*WMAX>=skip_to;
+        if(hi!=skip_to||(!no_rows&&(dr->inj_hi!=skip_to||dr->inj_lo!=full_len-D2RING+2*WMAX||
+           dr->top!=skip_to))||dr->pend||int(toks.size())!=skip_to) {
             std::fprintf(stderr,"BND reject state %d %d %d %d\n",hi,dr->inj_hi,dr->inj_lo,dr->top);
             return;
         }
         const double t0=now_s();
         const auto blocks=(compact_estimate(skip_to,0)-3*feature_bytes-slice-size_t(skip_to)*sizeof(int))/HostPool::BLK;
-        if(!reserve_optional(blocks)){
+        if((parking && !headroom(blocks*HostPool::BLK))||!reserve_optional(blocks)){
             discard(b.owner-1);
             std::fprintf(stderr,"BND optional allocation skipped\n");
             return;
         }
-        pk.take(b.data.snaps,skip_to,hi);
+        pk.take(b.data.snaps,skip_to,hi,parking);
         pk.global_kv(b.data,skip_to,true);
         b.data.toks=toks;b.data.nprompt=skip_to;b.age=++tick;
         if(mode==1)restore_frame(b,true);
         size_t used=b.data.blocks()*HostPool::BLK+b.data.toks.capacity()*sizeof(int);
         for(int c=0;c<3;++c)used+=b.feat[c].capacity()+b.origin[c].capacity();
         std::fprintf(stderr,"BND extra %zu bytes pool %zu\n",used,pk.pool.total);
-        if(used>compact_limit){discard(b.owner-1);std::fprintf(stderr,"BND skip size\n");return;}
+        if(parking)std::fprintf(stderr,"PARK staged owner %d pos %d cost %zu\n",b.owner,skip_to,used);
+        if(used>entry_cap() || (parking && (used+slice+slack_bytes>entry_cap() || !headroom(0)))){discard(b.owner-1);std::fprintf(stderr,"BND skip size\n");return;}
         std::fprintf(stderr,"BND resident %d saved owner %d\n",int(store[0].age>0)+int(store[1].age>0),b.owner);
         std::fprintf(stderr,"BND %s %d %d %d ms %.3f\n",mode==1?"roundtrip":"saved",orig,skip_to,full_len,(now_s()-t0)*1000);
     }
