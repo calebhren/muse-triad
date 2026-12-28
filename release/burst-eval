@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+export MG_SW_REDUCE_1=7
+export MG_SW_KIND_1=39000,34000,0,0
+export MG_SW_REDUCE_2=7
+export MG_SW_KIND_2=2,2,2,2
+export MG_SW_REDUCE_3=7
+export MG_SW_KIND_3=0,0,34004,1
+export MG_SW_REDUCE_4=7
+export MG_SW_KIND_4=2,2,2,2
+export MG_TOP64="${MG_TOP64:-1}"
+exec "$here/burst-auto" "$@"
