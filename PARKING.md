@@ -1,5 +1,7 @@
 # Owner-isolated conversation parking on a 16 GiB host
 
+> Historical RC1 design. See [implementation and measured results](PARKING_RESULTS.md) for the separate experiment.
+
 ## Decision
 
 Keep full parking disabled in RC1. The existing two authenticated prefix checkpoints and their memory-pressure control stay enabled. Prefix reuse and conversation parking both target prompt processing time. They cannot change draft acceptance during decoding.

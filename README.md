@@ -2,7 +2,7 @@
 
 Local review branch of the Duet Quick 896K implementation, based on [Scream-P100](https://github.com/Megla123/Scream-P100). The release target is three 16 GiB PCIe P100s, full peer access, INT4 Q4_K target and DFlash weights, F16 KV, 917,504 total context tokens and the existing external 150 W limits. No driver modifications are part of this project.
 
-This private RC1 branch selects the guarded SASS build, two scoped tokenizer caches, the vision watchdog and per-thread date support. [Matched server results](RESULTS.md) supersede the original [offline review](REVIEW.md). [Parking design](PARKING.md) is an offline decision model only. The generic pool remains disabled. No live deployment is implied.
+This private RC1 branch selects the guarded SASS build, two scoped tokenizer caches, the vision watchdog and per-thread date support. [Matched server results](RESULTS.md) supersede the original [offline review](REVIEW.md). This experimental branch adds [tested owner-isolated RAM parking](PARKING_RESULTS.md) using the existing two checkpoint slots. The [original parking design](PARKING.md) is retained for historical context. The generic pool remains disabled. No live deployment is implied.
 
 The release directory contains the profile and local launcher template. The private runtime package additionally supplies the verified binaries, wrapper, decoder and manifest. The source checkout alone cannot start the model. Keep the original model paths, external authentication, Python environment, libraries, projector and decoder dependencies separate.
 
