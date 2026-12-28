@@ -346,14 +346,20 @@
             if(live_owner)std::fprintf(stderr,"BND owner change\n");
             live_owner=id;
         }
-        permit=admission>=0&&admission<=2?admission:0;
+        // 0 drop, 1 reduce residency, 2 admit, 3 retain without allocating.
+        // Map 3 to read-only use internally. Never authorize a new allocation.
+        const bool retain=(admission==3);
+        permit=retain ? 1 : (admission>=0&&admission<=2?admission:0);
         if(mode!=4)return;
         int available=Parker::avail_mib();
         if(id<1||id>2||permit<=0||available<floor_mib){drop_all();return;}
         if(enabled() && available<floor_mib+128){
             for(int k=0;k<2;++k)if(store[k].park)discard(k);
         }
-        if((permit==1||available<floor_mib+128)&&store[0].owner&&store[1].owner){
+        const bool hold=retain && available>=allocation_floor;
+        if(hold && store[0].published && store[1].published)
+            std::fprintf(stderr,"P7 retain both, no new saves\n");
+        if(((permit==1&&!hold)||available<floor_mib+128)&&store[0].owner&&store[1].owner){
             discard(2-id);
             std::fprintf(stderr,"BND trim to one\n");
         }

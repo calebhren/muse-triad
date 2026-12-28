@@ -74,12 +74,13 @@ int main(){
  };
  auto save=[&](int pos,bool ok){
     assert(e.planned && e.skip_to==pos);
+    const int slot=e.planned-1;
     for(int i=0;i<pos;i+=1024){
       e.hi=i+1024;e.toks.assign(a.begin(),a.begin()+e.hi);
       e.dr->after_chunk(i,1024,e.full_len);
       e.on_boundary(i,1024);
     }
-    assert(!e.store[0].published);
+    assert(!e.store[slot].published);
     e.finish_request(ok);
  };
  assert(!start(1,a,9216)&&!e.planned); // solo
@@ -106,6 +107,23 @@ int main(){
  assert(e.dr->inj_lo==9350-3056 && e.dr->top==8192);
  e.select_owner(2,2);assert(start(1,a,12000)==8192 && !e.dr->top);
  e.select_owner(2,2);assert(!start(1,b,9216)); // different prefix
+ e.finish_request(false);
+ assert(!start(2,a,9216));save(8192,true);
+ assert(e.store[0].published && e.store[1].published && live==10);
+ for(int id:{1,2,1,2}){
+    assert(start(id,a,9216,3)==8192 && live==10);
+    assert(!e.planned && !e.headroom(0));
+ }
+ assert(!start(1,b,9216,3) && !e.planned && live==10);
+ assert(start(2,a,9216,3)==8192);
+ assert(start(1,a,9216,1)==8192 && live==5 && !e.store[1].owner);
+ assert(!start(2,a,9216));save(8192,true);
+ mem(7250);
+ e.select_owner(2,3);assert(!e.store[0].owner && live==5);
+ mem(6143);
+ e.select_owner(1,3);assert(!live);mem();
+ assert(!start(2,a,9216));save(8192,true);
+ e.select_owner(2,4);assert(!live);
  e.select_owner(2,2);e.E.imgs.push_back(1);assert(!start(1,a,9216)&&!e.planned);e.E.imgs.clear();
  e.select_owner(2,2);assert(!start(1,a,9216,0)&&!live);
  e.select_owner(2,2);mem(14000,128);assert(!start(1,a,9216)&&!e.planned);
