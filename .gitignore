@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 *.gguf
+*.gguf.part
+*.whl
 *.safetensors
 *.cubin
 *.log

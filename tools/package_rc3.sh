@@ -13,11 +13,11 @@ work=$(mktemp -d "$(dirname "$dest")/.rc3-build.XXXXXXXX")
 app="$work/duet-quick-rc3"
 mkdir "$app" "$work/tok"
 echo "Build workspace $work"
+MG_SASSFIX=1 bash engine-mg/build.sh "$work/burstflow"
 cp engine-mg/serve/tokenizer/{muse_tok.cpp,build.sh} "$work/tok/"
 (cd "$work/tok" && bash build.sh "$ll")
 install -m 700 "$work/tok/muse_tok" "$app/muse_tok"
 bash engine-mg/serve/build-vision.sh "$ll" "$app/vis3"
-MG_SASSFIX=1 bash engine-mg/build.sh "$work/burstflow"
 install -m 700 "$work/burstflow" "$app/burstflow"
 install -m 700 release/{candidate.sh,owner-park.sh,flow-auto,burst-auto,burst-eval} "$app/"
 install -m 600 engine-mg/serve/{video_server.py,decoder.py} RC3.md LICENSE NOTICE.md "$app/"

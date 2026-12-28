@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if ! command -v python3.12 >/dev/null; then
+    echo "Muse Triad needs Python 3.12. On Ubuntu 24.04 install python3.12 and python3.12-venv." >&2
+    exit 1
+fi
+exec python3.12 -IB "$(dirname -- "$0")/tools/triad.py" "$@"

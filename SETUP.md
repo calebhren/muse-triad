@@ -1,86 +1,140 @@
-# Build and run Muse Triad on Linux
+# Install Muse Triad
 
-[Overview](README.md) · [Component build notes](docs/BUILD.md) · [RC3 behavior](RC3.md)
+[Overview](README.md) · [Build on another machine](#build-on-another-machine) · [Connect a client](#connect-a-client) · [Troubleshooting](#troubleshooting)
 
-The public checkout contains the three-card engine for Muse Glimmer 1.5 30B INT4, serving scripts and timing records. Supply your own weights, CUDA, llama.cpp libraries and credentials.
+These steps start **Muse Glimmer 1.5 30B INT4** on Linux. The helper builds the engine and both llama.cpp backends, prepares Python dependencies, and starts an authenticated server on loopback. It installs nothing system-wide. It does not change drivers, clocks, power limits, firewall rules or boot settings.
 
-## Check the hardware
+## Prerequisites
 
-The tested host used Ubuntu 24.04 x86-64, three 16 GiB PCIe Tesla P100s, a Pascal-compatible R580 driver and 16 GiB system RAM. The compiler requires at least 29 GiB of available RAM at startup. A separate build host can compile the application without GPUs.
+| | Build host | Inference host |
+|:---|:---|:---|
+| System | Ubuntu 24.04 x86-64 and Python 3.12 | Same, with AVX2, BMI2, FMA and F16C |
+| RAM | At least **29 GiB available** at compile time | 16 GiB tested, with 4 GiB swap |
+| NVIDIA | CUDA Toolkit 12.9, no GPU required | Three PCIe Tesla P100s, 16 GiB each, Pascal-compatible R580 driver and CUDA 12.9 runtime libraries |
+| Storage | Allow several GB for sources, objects and wheels | 19.23 GB for the model files plus the runtime and Python environment |
 
-The launch profile assumes text order `0,2,1` and vision order `1,0,2` with devices ordered by PCI bus. Verify identities, peer access, airflow and limits independently. The tested system set 150 W per GPU externally. The launcher leaves these settings alone.
+One workstation can do both jobs. If the server has 16 GiB of RAM, [build on another machine](#build-on-another-machine). Use a Linux filesystem and paths without spaces. For WSL, use a directory under your Linux home.
 
-## Compile on a trusted build host
+Install [CUDA Toolkit 12.9](https://developer.nvidia.com/cuda-12-9-1-download-archive) at `/usr/local/cuda-12.9`. Select the toolkit separately if a compatible driver is already installed. CUDA 13 dropped offline compilation for the P100. Keep the server's cooling and power policy in place. The reference setup uses 150 W per card.
 
-Install CUDA Toolkit 12.9 under `/usr/local/cuda-12.9`, GNU C++ 13, CMake, binutils, Python 3.12 with venv, Git and standard Linux build tools. Use an ordinary user and paths without spaces. These options target the tested AVX2 host.
+Run the following once on a machine that will build and serve. Only installation of system packages requires administrator privileges.
 
 ```bash
-set -eu
-umask 077
-export PATH="/usr/local/cuda-12.9/bin:$PATH"
+sudo apt update
+sudo apt install git curl ca-certificates build-essential g++-13 cmake binutils procps python3.12 python3.12-venv
 git clone https://github.com/calebhren/muse-triad.git
 cd muse-triad
-git checkout rc3
-export BASE="$HOME/duet-rc3"
-mkdir "$BASE"
-export LLAMA_CPP="$BASE/llama.cpp"
-git clone https://github.com/ggml-org/llama.cpp.git "$LLAMA_CPP"
-git -C "$LLAMA_CPP" checkout 7e99755453eb8bde3054c969bc737ae8c5433268
-common=(-DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_F16C=ON
-        -DGGML_AVX512=OFF -DLLAMA_BUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release)
-cmake -S "$LLAMA_CPP" -B "$LLAMA_CPP/build-cpu" "${common[@]}" -DGGML_CUDA=OFF
-cmake --build "$LLAMA_CPP/build-cpu" --target llama -j 2
-cmake -S "$LLAMA_CPP" -B "$LLAMA_CPP/build-cuda60" "${common[@]}" \
-  -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60 -DGGML_CUDA_FORCE_CUBLAS=ON
-cmake --build "$LLAMA_CPP/build-cuda60" --target mtmd -j 2
-export APP="$BASE/duet-quick-rc3"
-bash tools/package_rc3.sh "$APP"
+./triad doctor
 ```
 
-The RC3 tag pins the tested release. Its original documentation uses the former repository name. Use [the current setup guide](https://github.com/calebhren/muse-triad/blob/main/SETUP.md) for the latest links.
-
-The script requires a new output directory. It builds the engine with the corrected Pascal optimization pass, links the helpers, creates a local checksum manifest and tests both launch scripts offline. Keep compiled files private because they can contain local paths. The manifest detects changes after the build.
-
-## Prepare the serving host
-
-If the hosts differ, transfer the application directory and library trees, including versioned symlinks and transitive libraries. Set `APP`, `BASE` and `LLAMA_CPP` to their absolute paths on the serving host. Use compatible Linux and CUDA runtimes. Never serve using link stubs.
-
-Supply licensed weights in `MODEL_DIR` with these exact filenames.
-
-- Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
-- dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
-- mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
+## Build the runtime
 
 ```bash
-export MG_RUNTIME="$BASE/runtime"
-export MODEL_DIR="$HOME/models/muse-glimmer-1.5"
-export LOOPBACK_PORT=8080
-mkdir "$MG_RUNTIME"
-ln -s "$LLAMA_CPP/build-cpu/bin" "$MG_RUNTIME/lib"
-ln -s "$LLAMA_CPP/build-cuda60/bin" "$MG_RUNTIME/lib-cuda"
-python3.12 -m venv "$BASE/venv"
-export SERVE_PYTHON="$BASE/venv/bin/python"
-"$SERVE_PYTHON" -m pip install "$LLAMA_CPP/gguf-py" Jinja2 Pillow av
+./triad build
 ```
 
-Python runs in isolated mode (-I), ignoring PYTHONPATH and user site packages. The video decoder also checks a deps directory adjacent to decoder.py at "$APP/deps". Keep Pillow available to the main server even when using that directory. Prior media tests used PyAV 19.1.0 and Pillow 13.0.0.
+The first build fetches [llama.cpp at 7e99755](https://github.com/ggml-org/llama.cpp/tree/7e99755453eb8bde3054c969bc737ae8c5433268), compiles the CPU tokenizer and SM60 vision libraries, packages Python wheels and builds the optimized CUDA engine. Expect several minutes of compilation. Use `./triad build -j 2` to reduce parallelism. The installer can wait up to five minutes for system memory to become available again before starting the engine compiler.
 
-## Authentication and startup
+The helper writes to `~/.local/share/muse-triad`. To choose another private directory, set `TRIAD_HOME` to an absolute path outside the checkout in **every** terminal. The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC3 bundle.
 
-Provide two distinct strong secrets outside Git. MG_API_KEY_FILE contains the first raw key. MG_PRIVATE_DIGEST contains the SHA256 hex digest of the exact second Authorization value, including capital B and the space in "Bearer " followed by the second key with no trailing newline. The second client keeps its raw key. Provision these two regular files privately from your local secret store, owned by the serving user with mode 0600. Avoid shell history. A missing, invalid or duplicate digest can prevent second-owner access.
+## Get the model
+
+Read Meta's [model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF), [license](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/LICENSE) and [usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/USAGE_POLICY.md) before downloading.
 
 ```bash
-export MG_API_KEY_FILE="$BASE/owner1.key"
-export MG_PRIVATE_DIGEST="$BASE/owner2.digest"
-unset MG_READ_POWER
-python3 -IB tools/check_rc3.py "$APP" --runtime
-"$APP/candidate.sh"
+./triad download
 ```
 
-The last command starts the model in the foreground on loopback. In subsequent shells set the same environment paths without repeating installation. Both launchers default to 3,072 MiB per owner when the host passes admission. MG_OWNER_MIB=800 reduces the ceiling and MG_OWNER_MIB=0 disables extended parking. See [RC3](RC3.md).
+The command fetches the following files from [revision 916bf4e](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/tree/916bf4e6737f6e99751310a7d4c569f21da516aa) into the local `models` directory. It checks SHA-256 before publishing each download. Repeat the command to resume a partial transfer.
 
-Check /v1/models with each authenticated client separately, then test generation and media. The preflight checks local files, key metadata and imports. It does not validate key contents, model hashes, GPUs or serving behavior. Keep the endpoint private. Desktop controls, boot setup and host-specific configuration are excluded.
+| File | Purpose |
+|:---|:---|
+| `Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` | Main model |
+| `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` | Speculative draft model |
+| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | Image and video projector |
 
-## Rollback
+**Existing files** can stay in place. Use `./triad verify /path/to/models` for a full checksum check and pass the same directory to `./triad serve /path/to/models`. Startup checks lengths and GGUF headers to avoid rehashing 19 GB on each launch.
 
-Keep each working runtime and configuration in its own directory. Let active requests finish, stop the foreground process and select the earlier launcher. The RC2 tag preserves the earlier source. Changing a parking ceiling alone does not switch engine versions.
+## Start the server
+
+Run the following on the inference host. Check that the cards are idle and that the reported power settings match your deployment.
+
+```bash
+./triad doctor --serve
+./triad serve
+```
+
+The first launch creates a Python environment offline from the bundle, prepares two separate client identities and starts the server in the foreground. The device order is fixed by PCI bus ID, with text on `0,2,1` and vision on `1,0,2`. The inventory check cannot establish PCIe peer access or cooling performance.
+
+Leave the terminal open. In a second terminal, enter the same checkout and run the following.
+
+```bash
+./triad check
+./triad chat "Give me three uses for a solar panel."
+```
+
+The first command checks readiness, rejection of anonymous model requests and acceptance of both keys. It does not run inference. The second submits one message. Omit the prompt to type it without storing it in your shell history. Use `./triad chat --owner 2` to try the other identity. Each invocation starts a new conversation.
+
+Press **Ctrl+C** in the server terminal to stop. Next time, run only `./triad serve` with the same model directory. The two keys persist. In-memory conversations and cached prefixes do not.
+
+## Connect a client
+
+| Setting | Value |
+|:---|:---|
+| Provider | OpenAI-compatible chat completions |
+| Base URL | `http://127.0.0.1:8080/v1` |
+| Model ID | `muse-glimmer-1.5` |
+| API key | Contents of the appropriate owner’s key file |
+| Allocated context | 917,504 tokens including the response |
+
+The client files are `~/.local/share/muse-triad/keys/owner1.key` and `owner2.key` in the same folder. Give each person **only their own key** through a secure channel. Never paste a key into a command, ticket or repository. Keep the entire directory private. The server uses the first key and a digest for the second. The local check needs both client keys. If you restore a backup, restore the entire directory together.
+
+The server accepts `GET /v1/models` and `POST /v1/chat/completions`. Send the full message history on each turn. Streaming, tools and reasoning are available. Images and video require a client that forwards the media. The video path uses sampled frames without audio.
+
+The listener is local to the inference host. For a remote client, use a private tunnel with authentication. Keep the API off the public internet. This project does not install a proxy or a service manager.
+
+## Build on another machine
+
+Use matching Ubuntu 24.04 x86-64 hosts. The build PC needs CUDA Toolkit 12.9 and sufficient memory. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
+
+1. Complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc3` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
+2. On the server, install the serving tools and clone this repository. Use the same Git commit as the builder. For a fresh installation using default paths, run the following on the server.
+
+```bash
+sudo apt update
+sudo apt install git curl ca-certificates python3.12 python3.12-venv libgomp1
+git clone https://github.com/calebhren/muse-triad.git
+cd muse-triad
+install -d -m 700 "$HOME/.local/share/muse-triad"
+```
+
+3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc3` directory.
+
+```bash
+scp -rp "$HOME/.local/share/muse-triad/rc3" user@server:.local/share/muse-triad/
+```
+
+4. On the server, run `./triad prepare` to check the copied files and install the bundled Python packages without contacting a package index. Then [get the model](#get-the-model) and [start the server](#start-the-server).
+
+The tested RC3 bundle occupied about 194 MiB before installing the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|:---|:---|
+| Missing build tools | Run `./triad doctor`. Check the CUDA toolkit path and the Ubuntu package list above. |
+| Build stops or appears quiet | Read `~/.local/share/muse-triad/build.log`. Retry with `./triad build -j 2`. Existing dependency objects are reused. |
+| Not enough RAM | The compiler requires 29 GiB available to start and stops below 20 GiB. Use a separate builder. |
+| Download stopped | Repeat `./triad download`. For a failed checksum, move the affected file aside before retrying. |
+| Port in use | Start with `TRIAD_PORT=8081 ./triad serve`. The local CLI discovers the chosen port. Update other clients manually. |
+| Still loading | Watch the serving terminal, wait for the model to load, then repeat `./triad check`. |
+| Missing libcuda.so.1 | Install the compatible NVIDIA driver on the serving host. A CPU-only builder can still compile the bundle. Never point the server at toolkit link stubs. |
+| GPU memory or peer access error | Check `nvidia-smi` and `nvidia-smi topo -m`. Confirm three idle 16 GiB P100s and compatible PCIe routing. |
+| Long conversation resumes slowly | The host can skip or evict saved prefixes under pressure. Check the [RC3 memory policy](RC3.md). |
+| Authentication fails | Check the base URL, model ID and both key files. The helper will not silently replace a partial key directory. |
+
+## Updates and rollback
+
+Keep the previous checkout and its complete private state directory until you have tested a new build. Use another `TRIAD_HOME` for a trial. Stop the new process before starting the old one. The original `rc3` tag predates this installer. Use the current checkout for the commands on this page.
+
+[Component build instructions](docs/BUILD.md) · [Release history](docs/RELEASES.md) · [Test methodology](docs/BENCHMARKS.md)

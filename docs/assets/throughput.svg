@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">
 <title id="title">Muse Triad generation speed on PCIe P100s</title>
-<desc id="desc">Changes in tokens per second. Coding +40.0%, Reasoning +38.5%, 54K cached +34.6%, Chat mix +40.5%, Postcard* -2.7%. Detailed results below.</desc>
+<desc id="desc">Changes in tokens per second. Dialogue +40.6%, Casual advice +41.1%, Explanation +39.9%, Reasoning +38.5%, 54K cached +34.6%. Detailed results below.</desc>
 <rect width="1120" height="522" rx="18" fill="#0c192b"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">
 <text x="36" y="48" font-size="26" font-weight="bold">Generation speed</text>
@@ -12,43 +12,43 @@
 <path d="M236.0 111V451" stroke="#293e54"/>
 <text x="236.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">0</text>
 <path d="M386.5 111V451" stroke="#293e54"/>
-<text x="386.5" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">50</text>
+<text x="386.5" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">40</text>
 <path d="M537.0 111V451" stroke="#293e54"/>
-<text x="537.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">100</text>
+<text x="537.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">80</text>
 <path d="M687.5 111V451" stroke="#293e54"/>
-<text x="687.5" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">150</text>
+<text x="687.5" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">120</text>
 <path d="M838.0 111V451" stroke="#293e54"/>
-<text x="838.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">200</text>
-<text x="36" y="150" font-size="21" font-weight="bold">Coding</text>
-<rect x="236" y="124" width="415.51" height="15" rx="3" fill="#94abc4"/>
-<text x="662.51" y="138" font-size="18">138.0</text>
-<rect x="236" y="147" width="581.77" height="15" rx="3" fill="#64e3bf"/>
-<text x="828.77" y="161" font-size="18">193.3</text>
-<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.0%</text>
-<text x="36" y="219" font-size="21" font-weight="bold">Reasoning</text>
-<rect x="236" y="193" width="318.01" height="15" rx="3" fill="#94abc4"/>
-<text x="565.01" y="207" font-size="18">105.7</text>
-<rect x="236" y="216" width="440.56" height="15" rx="3" fill="#64e3bf"/>
-<text x="687.56" y="230" font-size="18">146.4</text>
-<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+38.5%</text>
-<text x="36" y="288" font-size="21" font-weight="bold">54K cached</text>
-<rect x="236" y="262" width="289.97" height="15" rx="3" fill="#94abc4"/>
-<text x="536.97" y="276" font-size="18">96.3</text>
-<rect x="236" y="285" width="390.43" height="15" rx="3" fill="#64e3bf"/>
-<text x="637.43" y="299" font-size="18">129.7</text>
-<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+34.6%</text>
-<text x="36" y="357" font-size="21" font-weight="bold">Chat mix</text>
-<rect x="236" y="331" width="243.78" height="15" rx="3" fill="#94abc4"/>
-<text x="490.78" y="345" font-size="18">81.0</text>
-<rect x="236" y="354" width="342.61" height="15" rx="3" fill="#64e3bf"/>
-<text x="589.61" y="368" font-size="18">113.8</text>
-<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.5%</text>
-<text x="36" y="426" font-size="21" font-weight="bold">Postcard*</text>
-<rect x="236" y="400" width="291.03" height="15" rx="3" fill="#94abc4"/>
-<text x="538.03" y="414" font-size="18">96.7</text>
-<rect x="236" y="423" width="283.08" height="15" rx="3" fill="#64e3bf"/>
-<text x="530.08" y="437" font-size="18">94.0</text>
-<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#ffc180">-2.7%</text>
+<text x="838.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">160</text>
+<text x="36" y="150" font-size="21" font-weight="bold">Dialogue</text>
+<rect x="236" y="124" width="320.66" height="15" rx="3" fill="#94abc4"/>
+<text x="567.66" y="138" font-size="18">85.2</text>
+<rect x="236" y="147" width="450.82" height="15" rx="3" fill="#64e3bf"/>
+<text x="697.82" y="161" font-size="18">119.8</text>
+<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.6%</text>
+<text x="36" y="219" font-size="21" font-weight="bold">Casual advice</text>
+<rect x="236" y="193" width="279.36" height="15" rx="3" fill="#94abc4"/>
+<text x="526.36" y="207" font-size="18">74.2</text>
+<rect x="236" y="216" width="394.14" height="15" rx="3" fill="#64e3bf"/>
+<text x="641.14" y="230" font-size="18">104.8</text>
+<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+41.1%</text>
+<text x="36" y="288" font-size="21" font-weight="bold">Explanation</text>
+<rect x="236" y="262" width="317.78" height="15" rx="3" fill="#94abc4"/>
+<text x="564.78" y="276" font-size="18">84.5</text>
+<rect x="236" y="285" width="444.51" height="15" rx="3" fill="#64e3bf"/>
+<text x="691.51" y="299" font-size="18">118.1</text>
+<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+39.9%</text>
+<text x="36" y="357" font-size="21" font-weight="bold">Reasoning</text>
+<rect x="236" y="331" width="397.51" height="15" rx="3" fill="#94abc4"/>
+<text x="644.51" y="345" font-size="18">105.7</text>
+<rect x="236" y="354" width="550.70" height="15" rx="3" fill="#64e3bf"/>
+<text x="797.70" y="368" font-size="18">146.4</text>
+<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+38.5%</text>
+<text x="36" y="426" font-size="21" font-weight="bold">54K cached</text>
+<rect x="236" y="400" width="362.46" height="15" rx="3" fill="#94abc4"/>
+<text x="609.46" y="414" font-size="18">96.3</text>
+<rect x="236" y="423" width="488.04" height="15" rx="3" fill="#64e3bf"/>
+<text x="735.04" y="437" font-size="18">129.7</text>
+<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+34.6%</text>
 <path d="M36 465H1084" stroke="#334960"/>
-<text x="36" y="499" font-size="17" fill="#bfd2e2">* One seeded sample per build. Cache reuse differed by two tokens.</text>
+<text x="36" y="499" font-size="17" fill="#bfd2e2">Repeated workloads with equal sample counts on both configurations.</text>
 </g></svg>

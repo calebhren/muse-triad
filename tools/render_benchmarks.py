@@ -30,8 +30,18 @@ ROWS = {
     "long": "54K answer",
     "long_cached": "54K cached answer",
 }
-PLOT = {"prime": "Coding", "reasoning": "Reasoning", "long_cached": "54K cached",
-        "chat": "Chat mix", "sample": "Postcard*"}
+PLOT = {
+    "dialogue": "Dialogue",
+    "casual": "Casual advice",
+    "explanation": "Explanation",
+    "reasoning": "Reasoning",
+    "long_cached": "54K cached",
+}
+
+
+def eligible(result):
+    n, m = result[-2:]
+    return n == m and n >= 2
 
 
 def require(ok, note):
@@ -79,7 +89,8 @@ def load():
 
 def chart(info, results):
     label = info["label"]
-    ceiling = 50 * math.ceil(max(max(results[k][:2]) for k in PLOT) / 50)
+    require(all(eligible(results[k]) for k in PLOT), "Select repeated, equal-count workloads for the chart")
+    ceiling = 40 * math.ceil(max(max(results[k][:2]) for k in PLOT) / 40)
     w = 602 / ceiling
     names = ", ".join(f"{name} {results[k][2]:+.1f}%" for k, name in PLOT.items())
     a = ['<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">',
@@ -108,7 +119,7 @@ def chart(info, results):
             a.append(f'<text x="{247+width:.2f}" y="{y+dy+14}" font-size="18">{amount:.1f}</text>')
         a.append(f'<text x="1078" y="{y+8}" font-size="24" text-anchor="end" font-weight="bold" fill="{color}">{gain:+.1f}%</text>')
     a += ['<path d="M36 465H1084" stroke="#334960"/>',
-          '<text x="36" y="499" font-size="17" fill="#bfd2e2">* One seeded sample per build. Cache reuse differed by two tokens.</text>',
+          '<text x="36" y="499" font-size="17" fill="#bfd2e2">Repeated workloads with equal sample counts on both configurations.</text>',
           '</g></svg>']
     svg = "\n".join(a) + "\n"
     ET.fromstring(svg)
@@ -119,13 +130,15 @@ def table(info, results):
     label = info["label"]
     s = [START, "", f"**{label}** · {info['date']} · [engine source](https://github.com/calebhren/muse-triad/tree/{info['source']})", "",
          f"![Original Scream and Muse Triad {label} generation rates. The next table gives each measurement.](docs/assets/throughput.svg)", "",
-         f"| Workload | {info['baseline']} | Muse Triad {label} | Change | Runs |", "|:---|---:|---:|---:|---:|"]
+         f"| Workload | {info['baseline']} | Muse Triad {label} | Change |", "|:---|---:|---:|---:|"]
     for k, title in ROWS.items():
-        old, new, gain, n, m = results[k]
+        if not eligible(results[k]):
+            continue
+        old, new, gain, _, _ = results[k]
         change = f"{gain:+.2f}%".replace("-", "−")
         if k in ("prime", "chat", "prefill"):
             title, change = f"**{title}**", f"**{change}**"
-        s.append(f"| {title} | {old:.2f} | {new:.2f} | {change} | {n} / {m} |")
+        s.append(f"| {title} | {old:.2f} | {new:.2f} | {change} |")
     return "\n".join(s + ["", END])
 
 
@@ -143,7 +156,7 @@ def main():
             require(path.read_text(encoding="utf8") == content, f"Stale file {path.name}")
         else:
             path.write_bytes(content.encode())
-    print(info["tag"], len(results), "workloads verified" if args.check else "workloads rendered")
+    print(info["tag"], len(results), "workloads checked,", sum(map(eligible, results.values())), "on the front page")
 
 
 if __name__ == "__main__":

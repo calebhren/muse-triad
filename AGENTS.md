@@ -2,6 +2,8 @@
 
 Use **Muse Triad** for the project, **Muse Glimmer 1.5 30B** for the model and the original release names for historical builds. Keep the [logo](docs/assets/triad.svg) and [project banner](docs/assets/muse-triad.svg) consistent.
 
+The front-page chart and table require equal counts and at least two observations per build. Keep unbalanced and single observations in the benchmark archive. Test the public CLI and update SETUP.md when the installation path changes.
+
 When you change the recommended release, measured performance, hardware requirements or serving behavior, update the project page in the same change. Use [the benchmark protocol](docs/BENCHMARKS.md#updating-the-results).
 
 - Keep the original Scream measurements and earlier release evidence intact. Distinguish upstream features from fork-specific changes and identify the baseline, date and prompt mix for every comparison.

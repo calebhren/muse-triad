@@ -27,9 +27,44 @@ The host used a Core i7-5930K, about 15.5 GiB usable RAM, 4 GiB swap and stock N
 
 **RC2 archive.** The short 512-token cases came from `SuppPark` with a 1 GiB ceiling per owner. The postcard and remaining cases came from `QualPark` with an 800 MiB ceiling. Both ran the RC2 engine. The latter run omitted two explanation requests. The separate short panel covered them. Warmups and cache-reset calls are excluded from both datasets. The original runs had fewer warmups.
 
-Requests went through a local authenticated HTTP wrapper. Each measured row passed the workload's output and cache checks. Before export we compared request hashes and total input counts against the original. A request hash covers the caller's request. The server injects a date when formatting the model input. As a result, the model can see different rendered tokens even with the same request hash. The [December 23 comparison](../README.md#original-scream-vs-muse-triad) under the results table preserves the earlier Flow comparison with a matched template date. It uses five chat tasks, including a first turn and follow-up that the RC3 panel omitted.
+Requests went through a local authenticated HTTP wrapper. Each measured row passed the workload's output and cache checks. Before export we compared request hashes and total input counts against the original. A request hash covers the caller's request. The server injects a date when formatting the model input. As a result, the model can see different rendered tokens even with the same request hash. The [December 23 comparison](#historical-results) in the archive below preserves the earlier Flow comparison with a matched template date. It uses five chat tasks, including a first turn and follow-up that the RC3 panel omitted.
 
 No prompts, model outputs, authentication data or account identifiers are in the timing CSV. It reproduces the arithmetic and graphics. Replaying the exact model requests requires the original private fixtures.
+
+## Historical results
+
+The front page includes a workload only when both builds have the same number of observations and each build has at least two. This filter applies regardless of which version was faster. All observations are retained in the [raw timing records](benchmarks/rc3.csv).
+
+The archived coding test has two original observations and five on RC3 per cache condition. With 149 tokens cached, the full means were 138.04 and 193.28 tokens/s. Prompt processing at 54K measured 427.18 and 537.92 tokens/s in a single pass. The seeded postcard slowed from 96.69 to 94.05 tokens/s, also in a single pass. These are descriptive results.
+
+**Why some coding runs exceed 200 tok/s.** The original runs used the December 23 template date. RC3 used December 28. With a December 26 template date the same RC3 engine reached **203.05 tok/s**, versus **203.22** on RC2. Even a date token can change the continuation and how many draft tokens Muse accepts. See the [controlled date experiment](../RESULTS.md).
+
+<details>
+<summary>Earlier comparison · the same December 23 template date on both engines</summary>
+
+This earlier comparison used **Flow 896K** on three cards. It includes both turns of the multi-turn test, which the RC3 panel omitted. The five-task result therefore covers a different mix from the three-task RC3 chat mix.
+
+| Workload | Original · 2 GPUs | Flow · 3 GPUs | Change |
+|---|---:|---:|---:|
+| Coding · 149 of 336 cached | 138.04 | 205.24 | +48.68% |
+| Coding · 335 of 336 cached | 138.12 | 205.26 | +48.60% |
+| Chat · five tasks pooled | 81.85 | 115.40 | +40.99% |
+| Dialogue | 85.23 | 114.38 | +34.21% |
+| Casual advice | 74.25 | 105.84 | +42.55% |
+| Explanation | 84.46 | 120.41 | +42.56% |
+| First turn | 82.02 | 121.38 | +47.99% |
+| Follow-up | 89.98 | 130.13 | +44.62% |
+| Reasoning and code | 105.65 | 149.00 | +41.03% |
+| Seeded postcard · approximate | 96.69 | 136.28 | +40.95% |
+| Ring buffer lookup | 125.93 | 161.99 | +28.63% |
+| Cache rewind | 158.67 | 204.94 | +29.16% |
+| 13-token answer | 146.73 | 205.05 | +39.75% |
+| Image answer · generation only | 117.79 | 182.96 | +55.32% |
+| 54K prompt processing | 427.18 | 540.62 | +26.55% |
+| 54K answer | 91.16 | 148.30 | +62.68% |
+| 54K cached answer | 96.33 | 136.13 | +41.31% |
+
+</details>
 
 ## Definitions
 
@@ -65,5 +100,5 @@ python3 tools/render_benchmarks.py --check
 git diff --check
 ```
 
-5. Review the generated README region and [chart](assets/throughput.svg). The renderer checks coverage and basic cache and length agreement. A human still needs to verify request hashes, generation settings, context, dates and claims in the surrounding text. Update chart annotations if the postcard conditions change. Record the control, exclusions and caveats in [release history](RELEASES.md) and add a new report for changes to first-token latency or memory.
+5. Review the generated README region and [chart](assets/throughput.svg). The renderer checks coverage and basic cache and length agreement. A human still needs to verify request hashes, generation settings, context, dates and claims in the surrounding text. Choose five eligible series for the chart. The renderer rejects single or unequal samples and excludes them from the front-page table. Record the control, exclusions and caveats in [release history](RELEASES.md) and add a new report for changes to first-token latency or memory.
 6. Verify the package from a clean checkout using [SETUP.md](../SETUP.md). Publish only reviewed source, documentation and anonymous timing counters. Keep raw logs and local binaries private. Preserve previous release tags and their evidence.
