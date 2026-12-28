@@ -590,12 +590,12 @@ class Admission:
         self.previous=s
         avail,free,total,writes,reads,stall,avg=s
         if old is None:self.quiet_until=now+self.min_since_ready
-        if avail<7168*1024 or (total and free<256*1024) or avg>=10:
+        if avail<6144*1024 or (total and free<256*1024) or avg>=10:
             self.quiet_until=now+15
             return 0
         if old and (writes-old[3]>=1024 or reads-old[4]>=16384 or stall-old[5]>=100000):
             self.quiet_until=now+8
-        if now<self.quiet_until or avg>1.5 or avail<8192*1024 or (total and free<512*1024):
+        if now<self.quiet_until or avg>1.5 or avail<6656*1024 or (total and free<512*1024):
             return 1
         return 2
 

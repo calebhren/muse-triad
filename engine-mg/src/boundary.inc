@@ -82,7 +82,26 @@
     long park_writes=-1, park_swap=-1, park_stall=-1;
     int pending_slot=0;
     bool parking=false;
-    bool enabled() const {return park_cap==800 || park_cap==1024;}
+    bool enabled() const {
+        switch(park_cap) {
+            case 800: case 1024: case 1280: case 1536: case 2048: case 2560: case 3072: return true;
+            default: return false;
+        }
+    }
+    // Available memory and free pages are separate constraints. Keep room for
+    // three ordinary 352 MiB snapshots and request allocations after parking.
+    static constexpr int floor_mib=6144, allocation_floor=floor_mib+1152;
+    size_t capacity_now() const {
+        const long left=Parker::avail_mib();
+        long free_kib=-1;
+        if(auto* f=std::fopen("/proc/meminfo","r")){
+            char line[160];
+            while(std::fgets(line,sizeof line,f))std::sscanf(line,"MemFree: %ld",&free_kib);
+            std::fclose(f);
+        }
+        if(left<=allocation_floor || free_kib<768*1024)return 0;
+        return std::min(size_t(left-allocation_floor)*MiB,size_t(free_kib-768*1024)*1024);
+    }
     static constexpr size_t MiB=size_t(1)<<20;
     static constexpr size_t slack_bytes=2*MiB; // vector headers, probes and bookkeeping
     size_t entry_cap() const {return parking ? size_t(park_cap)*MiB : compact_limit;}
@@ -96,7 +115,7 @@
     // The host process supplies the pressure decision; recheck the live reserve at allocation.
     bool headroom(size_t bytes) {
         int left=Parker::avail_mib();
-        if(permit!=2 || (bytes && left<10240) || left<9216+int((bytes+MiB-1)/MiB))return false;
+        if(permit!=2 || left<allocation_floor+int((bytes+MiB-1)/MiB))return false;
         long swap=-1,free_kib=-1;
         if(auto* f=std::fopen("/proc/meminfo","r")){
             char line[160];
@@ -220,7 +239,7 @@
         try {pool.free_.reserve(std::max(count,was));}
         catch(const std::bad_alloc&) {return false;}
         while(pool.free_.size()<count){
-            if(parking && Parker::avail_mib()<9216+32){
+            if(parking && !headroom((count-pool.free_.size())*HostPool::BLK)){
                 while(pool.free_.size()>was){
                     CK(cudaFreeHost(pool.free_.back()));pool.free_.pop_back();pool.total-=HostPool::BLK;
                 }
@@ -257,11 +276,11 @@
         permit=admission>=0&&admission<=2?admission:0;
         if(mode!=4)return;
         int available=Parker::avail_mib();
-        if(id<1||id>2||permit<=0||available<7168){drop_all();return;}
-        if(enabled() && available<9216){
+        if(id<1||id>2||permit<=0||available<floor_mib){drop_all();return;}
+        if(enabled() && available<floor_mib+128){
             for(int k=0;k<2;++k)if(store[k].park)discard(k);
         }
-        if((permit==1||available<9216)&&store[0].owner&&store[1].owner){
+        if((permit==1||available<floor_mib+128)&&store[0].owner&&store[1].owner){
             discard(2-id);
             std::fprintf(stderr,"BND trim to one\n");
         }
@@ -273,7 +292,7 @@
         had_image=images;
         if(mode!=4 || owner!=live_owner || owner<1 || owner>2 || permit<=0 || !g_il||!dr||M.compact||pk.budget||pk.keep<1||!imgs_ok(ids,n)||
            images||prior_media||M.tmax!=1024||p>256||hi>2048||n-p<=4096||
-           (int)toks.size()!=p||short_read>=1024||Parker::avail_mib()<7168)return p;
+           (int)toks.size()!=p||short_read>=1024||Parker::avail_mib()<floor_mib)return p;
         const double before=now_s();
         orig=p;full_len=n;skip_to=p+((n-p-1)/1024)*1024;
         const int slot=owner-1;
@@ -307,13 +326,15 @@
             }
         }
         if(n-p>7168){
-            if(!multi || permit!=2 || (prev.owner && !prev.park) || n-p>65536)return p;
+            if(!multi || permit!=2 || (prev.owner && !prev.park) || n-p>131072)return p;
             parking=true;
             // Save complete target chunks. A far-away suffix needs no preceding
             // draft rows. Three checked feature blocks suffice for a shorter return.
             // Keep template delimiters out of the parked prefix when possible.
-            skip_to=std::min(p+((n-p-64)/1024)*1024,p+24*1024);
-            while(skip_to>=p+4096 && compact_estimate(skip_to,p)+slack_bytes>entry_cap())skip_to-=1024;
+            skip_to=std::min(p+((n-p-64)/1024)*1024,p+100*1024);
+            const size_t budget=std::min(entry_cap(),capacity_now());
+            while(skip_to>=p+4096 && compact_estimate(skip_to,p)+slack_bytes>budget)skip_to-=1024;
+            std::fprintf(stderr,"P6 owner %d requested_mib %d budget_mib %zu planned %d avail_mib %d\n",owner,park_cap,budget/MiB,skip_to,Parker::avail_mib());
             if(skip_to<p+4096 || !headroom(compact_estimate(skip_to,p)+slack_bytes))return p;
         }
         const size_t need=compact_estimate(skip_to,p);
@@ -345,7 +366,7 @@
         // A cold save may only fill the authenticated owner's unused slot.
         // Keep the original two-sighting rule for replacing any saved entry.
         const bool early=!seen && permit==2 && !store[k].owner &&
-            Parker::avail_mib()>=(store[1-k].owner?10240:9216);
+            Parker::avail_mib()>=(parking ? allocation_floor : (store[1-k].owner?10240:9216));
         if((!seen && !early) || permit!=2){
             std::fprintf(stderr,"BND defer %d %d\n",int(seen),permit);
             return p;
@@ -357,9 +378,9 @@
         const int available=Parker::avail_mib();
         // The second check prevents a pressure change from turning a first
         // observation into an eviction of the other user's checkpoint.
-        if(available<8192 || (early && available<(store[1-k].owner?10240:9216)))return p;
+        if(available<(parking ? allocation_floor : 8192) || (early && available<(parking ? allocation_floor : (store[1-k].owner?10240:9216))))return p;
         if(early)std::fprintf(stderr,"BND early owner %d available %d\n",owner,available);
-        if(store[1-k].owner && !store[k].owner && available<10240)discard(1-k);
+        if(!parking && store[1-k].owner && !store[k].owner && available<10240)discard(1-k);
         auto& b=store[k];
         if(enabled() && b.owner)discard(k);
         else pk.release(b.data);
@@ -383,12 +404,12 @@
         if(!planned||t!=1024||pos+t>skip_to)return;
         auto& b=store[planned-1];
         int i=(pos-(skip_to-3072))/1024;
-        if(i>=0 && Parker::avail_mib()<7168){drop_all();return;}
+        if(i>=0 && Parker::avail_mib()<floor_mib){drop_all();return;}
         if(i>=0&&i<3&&!compact_save(b,i)){
             planned=0;b=Boundary{};return;
         }
         if(pos+t!=skip_to)return;
-        if(Parker::avail_mib()<7168){
+        if(Parker::avail_mib()<floor_mib){
             drop_all();std::fprintf(stderr,"BND low memory\n");return;
         }
         planned=0;

@@ -118,7 +118,7 @@ void GgufMin::release_cold_weights() const {
         const int trim=madvise(static_cast<char*>(m.base)+64*mib,m.size-64*mib,MADV_DONTNEED);
         if(trim!=0){std::fprintf(stderr,"PARK mapping advice unavailable\n");continue;}
         // Limit advice to a bounded tail region. The kernel decides how much to reclaim.
-        const size_t first=std::max(size_t(64),m.size/mib>5120?m.size/mib-5120:0)*mib;
+        const size_t first=std::max(size_t(64),m.size/mib>9216?m.size/mib-9216:0)*mib;  // target weights only, after all three uploads
         const int cold=posix_fadvise(m.fd,off_t(first),off_t(m.size-first),POSIX_FADV_DONTNEED);
         std::fprintf(stderr,"PARK cold weights advice %d size_mib %zu\n",cold,(m.size-first)/mib);
     }
