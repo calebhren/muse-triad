@@ -568,6 +568,8 @@ class Admission:
         self.previous=None
         self.quiet_until=0.0
         self.min_since_ready=10
+        self.shrink_until=0.0
+        self.last_stall=None
     def read(self):
         mem={}
         with open('/proc/meminfo') as fh:
@@ -581,21 +583,45 @@ class Admission:
         psi=dict(x.split('=') for x in full.split()[1:])
         return (mem['MemAvailable'],mem['SwapFree'],mem['SwapTotal'],int(vm['pswpout']),int(vm['pswpin']),int(psi['total']),float(psi['avg10']))
     def sample(self):
-        try:return self.decide(time.monotonic(),self.read())
+        try:
+            old=self.previous
+            data=self.read()
+            permit=self.decide(time.monotonic(),data)
+            if TRACE_PRIVATE:
+                print('P7 gate',permit,'available_KiB',data[0],'swap_free_KiB',data[1],'full_avg10',data[6],
+                      'writes_reads_full_us',tuple(data[i]-old[i] for i in (3,4,5)) if old else None,
+                      file=sys.stderr,flush=True)
+            return permit
         except (OSError,KeyError,ValueError,StopIteration,IndexError):
             self.previous=None
+            self.shrink_until=time.monotonic()+15
             return 0
     def decide(self,now,s):
         old=self.previous
         self.previous=s
         avail,free,total,writes,reads,stall,avg=s
-        if old is None:self.quiet_until=now+self.min_since_ready
-        if avail<7168*1024 or (total and free<256*1024) or avg>=10:
-            self.quiet_until=now+15
+        # Reuse and new allocation are different decisions. Invalid telemetry
+        # or an emergency still clears optional slots. Real memory pressure or
+        # swapping still shrinks residency. Brief stalls only pause new saves.
+        if (min(s)<0 or not 0<=avg<=100 or free>total or
+                (old and any(s[i]<old[i] for i in (3,4,5))) or
+                avail<6144*1024 or (total and free<256*1024) or avg>=10):
+            self.shrink_until=self.quiet_until=now+15
             return 0
-        if old and (writes-old[3]>=1024 or reads-old[4]>=16384 or stall-old[5]>=100000):
-            self.quiet_until=now+8
-        if now<self.quiet_until or avg>1.5 or avail<8192*1024 or (total and free<512*1024):
+        if old is None:self.quiet_until=now+self.min_since_ready
+        if old and (writes-old[3]>=1024 or reads-old[4]>=16384):
+            self.shrink_until=max(self.shrink_until,now+8)
+        if old and stall-old[5]>=100000:
+            self.quiet_until=max(self.quiet_until,now+8)
+            if (stall-old[5]>=250000 or
+                    (self.last_stall is not None and now-self.last_stall<8)):
+                self.shrink_until=max(self.shrink_until,now+8)
+            self.last_stall=now
+        if now<self.shrink_until or avg>1.5 or avail<6656*1024 or (total and free<512*1024):
+            return 1
+        if now<self.quiet_until:
+            if avail>=7296*1024 and free>=1024*1024 and old and writes==old[3]:
+                return 3
             return 1
         return 2
 

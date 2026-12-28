@@ -1,41 +1,55 @@
-# Restore Duet Quick RC2 on Linux
+# Build and run Muse Glimmer 1.5 30B on Linux
 
-The [private release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) contains the tested engine and launcher. The rc2 tag preserves original build commit 4f38c730eee26dfede05fe18a21f685a75a9ecd5. Use main for the additional preflight tool and this guide.
+[Overview](README.md) · [Component build notes](docs/BUILD.md) · [RC3 behavior](RC3.md)
 
-## Download and verify
+The public checkout contains the three-card Muse engine, serving scripts and timing records. Supply your own weights, CUDA, llama.cpp libraries and credentials.
 
-Sign into GitHub CLI with read access. Start in a fresh location.
+## Check the hardware
+
+The tested host used Ubuntu 24.04 x86-64, three 16 GiB PCIe Tesla P100s, a Pascal-compatible R580 driver and 16 GiB system RAM. The compiler requires at least 29 GiB of available RAM at startup. A separate build host can compile the application without GPUs.
+
+The launch profile assumes text order `0,2,1` and vision order `1,0,2` with devices ordered by PCI bus. Verify identities, peer access, airflow and limits independently. The tested system set 150 W per GPU externally. The launcher leaves these settings alone.
+
+## Compile on a trusted build host
+
+Install CUDA Toolkit 12.9 under `/usr/local/cuda-12.9`, GNU C++ 13, CMake, binutils, Python 3.12 with venv, Git and standard Linux build tools. Use an ordinary user and paths without spaces. These options target the tested AVX2 host.
 
 ```bash
 set -eu
 umask 077
-gh repo clone calebhren/muse-triple-p100
+export PATH="/usr/local/cuda-12.9/bin:$PATH"
+git clone https://github.com/calebhren/muse-triple-p100.git
 cd muse-triple-p100
-export BASE="$HOME/duet-rc2"
+git checkout rc3
+export BASE="$HOME/duet-rc3"
 mkdir "$BASE"
-gh release download rc2 --repo calebhren/muse-triple-p100 --dir "$BASE"
-(cd "$BASE" && sha256sum --check SHA256SUMS && tar -xzf duet-quick-rc2.tar.gz)
-export APP="$BASE/duet-quick-rc2"
-python3 -IB tools/check_rc2.py "$APP"
-"$APP/candidate.sh" --verify
+export LLAMA_CPP="$BASE/llama.cpp"
+git clone https://github.com/ggml-org/llama.cpp.git "$LLAMA_CPP"
+git -C "$LLAMA_CPP" checkout 7e99755453eb8bde3054c969bc737ae8c5433268
+common=(-DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_F16C=ON
+        -DGGML_AVX512=OFF -DLLAMA_BUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release)
+cmake -S "$LLAMA_CPP" -B "$LLAMA_CPP/build-cpu" "${common[@]}" -DGGML_CUDA=OFF
+cmake --build "$LLAMA_CPP/build-cpu" --target llama -j 2
+cmake -S "$LLAMA_CPP" -B "$LLAMA_CPP/build-cuda60" "${common[@]}" \
+  -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60 -DGGML_CUDA_FORCE_CUBLAS=ON
+cmake --build "$LLAMA_CPP/build-cuda60" --target mtmd -j 2
+export APP="$BASE/duet-quick-rc3"
+bash tools/package_rc3.sh "$APP"
 ```
 
-Archive SHA256 is 833d1b45ce451b728a6de36a7de0d6ad0fe1ef72ad4116b0c6ec993ed4635040. Keep LICENSE and NOTICE.md alongside it. Binaries preserve original compiler paths including a tokenizer RUNPATH. The launcher supplies local library paths.
+The script requires a new output directory. It builds the engine with the corrected Pascal optimization pass, links the helpers, creates a local checksum manifest and tests both launch scripts offline. Keep compiled files private because they can contain local paths. The manifest detects changes after the build.
 
-## Match the machine and supply external dependencies
+## Prepare the serving host
 
-Target hardware is Linux x86-64, Ubuntu 24.04, three PCIe Tesla P100 16 GiB boards, CUDA 12.9 under /usr/local/cuda-12.9 and a compatible Pascal driver. Check peer access, cooling, power limits and PCI order separately. The tested machine used externally managed 150 W limits and 16 GiB host RAM. The launcher assumes text order 0,2,1 and vision order 1,0,2. Different hardware needs separate validation.
+If the hosts differ, transfer the application directory and library trees, including versioned symlinks and transitive libraries. Set `APP`, `BASE` and `LLAMA_CPP` to their absolute paths on the serving host. Use compatible Linux and CUDA runtimes. Never serve using link stubs.
 
-Supply licensed local weights in MODEL_DIR with these exact names.
+Supply licensed weights in `MODEL_DIR` with these exact filenames.
 
 - Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
 - dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
 - mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
 
-Use the [documented llama.cpp revision and options](README.md#optional-helpers). These examples assume matching shared builds in build-cpu/bin and build-cuda60/bin. Preserve transitive shared libraries, versioned symlinks and backend modules, including libmtmd in the CUDA build. Never use CUDA link stubs for serving.
-
 ```bash
-export LLAMA_CPP="$HOME/llama.cpp"
 export MG_RUNTIME="$BASE/runtime"
 export MODEL_DIR="$HOME/models/muse-glimmer-1.5"
 export LOOPBACK_PORT=8080
@@ -57,10 +71,14 @@ Provide two distinct strong secrets outside Git. MG_API_KEY_FILE contains the fi
 export MG_API_KEY_FILE="$BASE/owner1.key"
 export MG_PRIVATE_DIGEST="$BASE/owner2.digest"
 unset MG_READ_POWER
-python3 -IB tools/check_rc2.py "$APP" --runtime
+python3 -IB tools/check_rc3.py "$APP" --runtime
 "$APP/candidate.sh"
 ```
 
-The last command starts the model in the foreground on loopback. In subsequent shells set the same environment paths without repeating installation. Both launchers default to 1,024 MiB per owner when the host passes admission. MG_OWNER_MIB=800 reduces the ceiling and MG_OWNER_MIB=0 disables extended parking. See [RC2](RC2.md).
+The last command starts the model in the foreground on loopback. In subsequent shells set the same environment paths without repeating installation. Both launchers default to 3,072 MiB per owner when the host passes admission. MG_OWNER_MIB=800 reduces the ceiling and MG_OWNER_MIB=0 disables extended parking. See [RC3](RC3.md).
 
 Check /v1/models with each authenticated client separately, then test generation and media. The preflight checks local files, key metadata and imports. It does not validate key contents, model hashes, GPUs or serving behavior. Keep the endpoint private. Desktop controls, boot setup and host-specific configuration are excluded.
+
+## Rollback
+
+Keep each working runtime and configuration in its own directory. Let active requests finish, stop the foreground process and select the earlier launcher. The RC2 tag preserves the earlier source. Changing a parking ceiling alone does not switch engine versions.

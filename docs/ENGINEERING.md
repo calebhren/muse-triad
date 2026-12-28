@@ -8,7 +8,7 @@ A third accelerator can increase throughput only when the time it saves exceeds 
 
 The reference is the dual-text configuration we measured from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a). We kept the upstream Muse model implementation, quantized operations and DFlash approach as the starting point. We also carried later upstream fixes into the fork. The table describes the configurations in this experiment. It makes no claim about the speed or feature set of upstream HEAD.
 
-| Component | Archived configuration | Duet Quick RC2 |
+| Component | Archived configuration | Duet Quick RC3 |
 |:---|:---|:---|
 | Text compute | Two outer cards | All three cards participate in each layer |
 | Vision | Third card allocated to the encoder | Split encoder with a separate worker and per-item timeout |
@@ -24,7 +24,7 @@ The reference is the dual-text configuration we measured from [Scream-P100](http
 
 A **rank** is a GPU's logical position in the engine. The tested text order was outer, outer, middle. It differs from PCI bus order. Check device identities, peer access and physical placement on each new host.
 
-1. **Read local keys and values.** Every 16 query heads share one KV head. On the 39 sliding-window layers, rank 0 takes queries 0–11 and rank 1 takes 20–31. The third rank handles 12–19, crossing the boundary at 16. Keeping both KV groups there lets those queries use local data. The eight heads have work of their own even though the other two ranks each have twelve.
+1. **Read local keys and values.** Every 16 query heads share one KV head. On the 39 sliding-window layers, rank 0 takes queries 0-11 and rank 1 takes 20-31. The third rank handles 12-19, crossing the boundary at 16. Keeping both KV groups there lets those queries use local data. The eight heads have work of their own even though the other two ranks each have twelve.
 2. **Distribute the expensive history.** The 13 global layers retain keys and values across the full context. Giving the same rank two KV groups on all of them would concentrate the largest allocation on one card. The loader alternates which rank crosses the boundary. This yields 18, 17 and 17 global KV banks. The slices are chosen at upload and stay in place during inference.
 3. **Combine the attention result.** Each rank produces a partial output. Kernels exchange the contributions over peer links. The tuned variants inspect several incoming packets before checking again, while retaining the required synchronization and addition order for that path.
 4. **Compute the feed-forward network.** The gate projection decides how strongly to pass each feature from the up projection. For one input vector, the hidden features are `SiLU(gate(x)) × up(x)`. Each card computes its third and applies the corresponding down projection. A second exchange combines the contributions. Only the large intermediate dimension splits exactly three ways.
@@ -75,7 +75,9 @@ Generation speed tells only part of the story. A new conversation can require a 
 - **Parking.** The service can save a matching text prefix once per authenticated identity. It checks the owner, tokens and origin before replay and publishes a new entry only after a successful request. Reloading a prefix avoids recomputing it. If admission fails, the server can process the history again.
 - **Media.** Images and timestamped pairs of video frames use a separate worker. Timeout and malformed-response checks allow the request to fail cleanly. A worker timeout cannot recover a wedged kernel or device. Video is visual only, and clients must actually send the media.
 
-The generic shared parking pool stays disabled. The [checkpoint design and measured limits](../PARKING_RESULTS.md) explain why 1 GiB per owner is a tested ceiling for this release. It is separate from both the model's context and the host's total physical capacity.
+The generic shared parking pool stays disabled. [RC2](../PARKING_RESULTS.md) allowed 1 GiB per owner. [RC3](../RC3.md) compares duplicate global KV data before storing a single copy. That takes the global portion from 26 to 13 KiB per token. Sliding windows, draft features, token IDs and block rounding add other costs. On restore, the engine fills each required GPU bank from the verified copy.
+
+Each owner can use up to 3 GiB subject to live pressure. Two 99,328-token prefixes occupied 3.44 GiB together. New allocations require headroom above the 6 GiB available-memory floor. An isolated stall can suspend new allocations without evicting an existing checkpoint. More serious pressure still shrinks or clears the cache. The client sends history again on every turn.
 
 **Source** · [HTTP wrapper](../engine-mg/serve/video_server.py) · [checkpoint logic](../engine-mg/src/boundary.inc) · [media decoder](../engine-mg/serve/decoder.py)
 
@@ -83,4 +85,4 @@ The generic shared parking pool stays disabled. The [checkpoint design and measu
 
 The [Pascal scheduling correction](https://github.com/Megla123/Scream-P100/issues/103), [tokenizer work](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50/engine-m5n), [vision watchdog](https://github.com/Megla123/Scream-P100/pull/104) and [date support](https://github.com/Megla123/Scream-P100/pull/114) informed RC1. Upstream's parking implementation supplied the starting primitives for saving and restoring state. We integrated them with authenticated ownership, the three-way layout and pressure controls.
 
-For the Pascal machine-code optimization, we compared a fresh nvcc build with the rewritten binary. The conservative pass changed 41 of 825 kernel variants and left ambiguous cases alone. RC2 retained the corrected RC1 CUDA code sections byte for byte. See the [original offline review](../REVIEW.md) for the disassembly checks and the [later serving results](../PARKING_RESULTS.md) for the hardware evidence.
+For the Pascal machine-code optimization, we compared a fresh nvcc build with the rewritten binary. The conservative pass changed 41 of 825 kernel variants and left ambiguous cases alone. RC2 and RC3 retained the corrected RC1 CUDA code sections byte for byte. See the [original offline review](../REVIEW.md) for the disassembly checks and the [later serving results](../PARKING_RESULTS.md) for the hardware evidence.

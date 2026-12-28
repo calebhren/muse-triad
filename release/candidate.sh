@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Private staged candidate only. Requires the existing serving runtime and two external identities.
+# Muse Glimmer 1.5 30B on three P100s. Requires the existing serving runtime and two external identities.
 set -euo pipefail
 umask 077
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$here"
 sha256sum --check --strict SHA256SUMS >/dev/null
 if [[ ${1:-} == --verify && $# == 1 ]]; then
-    echo "RC2 payload verified"
+    echo "Duet Quick RC3 payload verified"
     exit 0
 fi
 [[ $# == 0 ]]
 : "${MG_RUNTIME:?}" "${MG_API_KEY_FILE:?}" "${MG_PRIVATE_DIGEST:?}" "${MODEL_DIR:?}" "${SERVE_PYTHON:?}" "${LOOPBACK_PORT:?}"
 [[ -s "$MG_API_KEY_FILE" && -s "$MG_PRIVATE_DIGEST" && -x "$SERVE_PYTHON" ]]
 [[ "$LOOPBACK_PORT" =~ ^[1-9][0-9]{3,4}$ && "$LOOPBACK_PORT" -le 65535 ]]
-case "${MG_OWNER_MIB:-1024}" in
-    800|1024|0) export MG_OWNER_MIB="${MG_OWNER_MIB:-1024}" ;;
-    *) echo "Choose MG_OWNER_MIB=0, 800 or 1024." >&2; exit 1 ;;
+case "${MG_OWNER_MIB:-3072}" in
+    800|1024|1280|1536|2048|2560|3072|0) export MG_OWNER_MIB="${MG_OWNER_MIB:-3072}" ;;
+    *) echo "Choose an approved parking capacity in MiB." >&2; exit 1 ;;
 esac
 # These host-wide admission checks apply to this machine's unbounded cgroup.
 # Decline extended parking on a different or constrained memory hierarchy.

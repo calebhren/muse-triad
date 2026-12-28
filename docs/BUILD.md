@@ -1,6 +1,6 @@
 # Build and check locally
 
-Run from the repository root. If you have the matching Linux release, start with [the packaged setup](../SETUP.md).
+Run from the repository root. For the complete RC3 build and launch procedure, use [source setup](../SETUP.md).
 
 Use Linux, CUDA 12.9 on PATH with sm_60 compilation support, GNU C++ 13, Python 3.12 and binutils. The inherited compiler guard requires 29 GiB available at startup and stops the build below 20 GiB. Use a separate build host if the inference server has less RAM.
 

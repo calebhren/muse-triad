@@ -2,9 +2,21 @@
 
 [Project overview](../README.md) · [Update protocol](BENCHMARKS.md#updating-the-results) · [Install](../SETUP.md)
 
+## Duet Quick RC3 · December 28, 2026
+
+[Release notes](../RC3.md) · [Throughput](benchmarks/rc3.csv) · [Paired returns](benchmarks/returns.csv)
+
+RC3 preserves all 825 audited CUDA code sections from RC2. It changes how the host saves and admits checkpoints. A byte comparison rules out unequal copies of global KV before deduplication. Eligible hosts use a 3 GiB ceiling per owner with a 6 GiB available-memory floor. Strong pressure can still trigger eviction.
+
+Both identities restored 99,328 tokens in both launch orders. The first paired returns took 5.83 and 5.86 seconds, versus 407.90 seconds in the earlier RC2 run. Cold processing remained about 204 seconds per prompt. The earlier prototype sometimes missed a save or evicted a valid checkpoint under pressure. The updated eviction decision was exercised in simulation. Both live runs were ordinary cache hits.
+
+On the December 26 template date, coding changed from 203.22 to 203.05 tok/s and casual chat from 110.54 to 110.32. Across the December 28 suite, all 44 integrity answers, 112 checks and 226 logit digests matched the RC2 reference. The single seeded postcard remained slower than the original dual-card configuration. See the [protocol](BENCHMARKS.md) for limitations.
+
+For rollback, keep a complete earlier runtime and launch profile. A smaller ceiling only changes the policy. The RC3 public distribution is source-only.
+
 ## Duet Quick RC2 · December 28, 2026
 
-[Private release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) · [Source](https://github.com/calebhren/muse-triple-p100/tree/4f38c730eee26dfede05fe18a21f685a75a9ecd5) · [Timing data](benchmarks/rc2.csv) · [Detailed results](../PARKING_RESULTS.md)
+[Source](https://github.com/calebhren/muse-triple-p100/tree/4f38c730eee26dfede05fe18a21f685a75a9ecd5) · [Timing data](benchmarks/rc2.csv) · [Detailed results](../PARKING_RESULTS.md)
 
 **What changed.** The two authenticated owners can each park one compatible text prefix in RAM. The launcher chooses a 1 GiB ceiling per owner when host checks pass. The ceiling is an upper bound, with no up-front 2 GiB reservation. The same slot handles the existing short-prefix path. The generic shared pool stays off.
 
@@ -20,7 +32,7 @@
 
 [Source](https://github.com/calebhren/muse-triple-p100/tree/55de04d51a0c38872d826933749d233dbf7db2dd) · [Date comparison](../RESULTS.md) · [Pascal review](../REVIEW.md)
 
-RC1 carried the conservative Pascal scheduling corrections, owner-scoped tokenizer reuse, the vision watchdog and explicit per-thread dates. Controlled reruns showed how a change of date in the prompt could move coding throughput by roughly 4–5% on the same build. RC1 retained the short-prefix checkpoints. Extended parking remained experimental.
+RC1 carried the conservative Pascal scheduling corrections, owner-scoped tokenizer reuse, the vision watchdog and explicit per-thread dates. Controlled reruns showed how a change of date in the prompt could move coding throughput by roughly 4-5% on the same build. RC1 retained the short-prefix checkpoints. Extended parking remained experimental.
 
 ## Earlier three-card work
 

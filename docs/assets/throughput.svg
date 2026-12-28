@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">
 <title id="title">Generation speed on PCIe P100s</title>
-<desc id="desc">Changes in tokens per second. Coding +40.6%, Reasoning +39.2%, 54K cached +34.9%, Chat mix +41.0%, Postcard* -3.2%. Detailed results below.</desc>
+<desc id="desc">Changes in tokens per second. Coding +40.0%, Reasoning +38.5%, 54K cached +34.6%, Chat mix +40.5%, Postcard* -2.7%. Detailed results below.</desc>
 <rect width="1120" height="522" rx="18" fill="#0c192b"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">
 <text x="36" y="48" font-size="26" font-weight="bold">Generation speed</text>
@@ -8,7 +8,7 @@
 <rect x="555" y="37" width="16" height="16" rx="3" fill="#94abc4"/>
 <text x="582" y="52" font-size="19">Original · 2 GPUs</text>
 <rect x="814" y="37" width="16" height="16" rx="3" fill="#64e3bf"/>
-<text x="841" y="52" font-size="19">RC2 · 3 GPUs</text>
+<text x="841" y="52" font-size="19">RC3 · 3 GPUs</text>
 <path d="M236.0 111V451" stroke="#293e54"/>
 <text x="236.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">0</text>
 <path d="M386.5 111V451" stroke="#293e54"/>
@@ -22,33 +22,33 @@
 <text x="36" y="150" font-size="21" font-weight="bold">Coding</text>
 <rect x="236" y="124" width="415.51" height="15" rx="3" fill="#94abc4"/>
 <text x="662.51" y="138" font-size="18">138.0</text>
-<rect x="236" y="147" width="584.05" height="15" rx="3" fill="#64e3bf"/>
-<text x="831.05" y="161" font-size="18">194.0</text>
-<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.6%</text>
+<rect x="236" y="147" width="581.77" height="15" rx="3" fill="#64e3bf"/>
+<text x="828.77" y="161" font-size="18">193.3</text>
+<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.0%</text>
 <text x="36" y="219" font-size="21" font-weight="bold">Reasoning</text>
 <rect x="236" y="193" width="318.01" height="15" rx="3" fill="#94abc4"/>
 <text x="565.01" y="207" font-size="18">105.7</text>
-<rect x="236" y="216" width="442.74" height="15" rx="3" fill="#64e3bf"/>
-<text x="689.74" y="230" font-size="18">147.1</text>
-<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+39.2%</text>
+<rect x="236" y="216" width="440.56" height="15" rx="3" fill="#64e3bf"/>
+<text x="687.56" y="230" font-size="18">146.4</text>
+<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+38.5%</text>
 <text x="36" y="288" font-size="21" font-weight="bold">54K cached</text>
 <rect x="236" y="262" width="289.97" height="15" rx="3" fill="#94abc4"/>
 <text x="536.97" y="276" font-size="18">96.3</text>
-<rect x="236" y="285" width="391.03" height="15" rx="3" fill="#64e3bf"/>
-<text x="638.03" y="299" font-size="18">129.9</text>
-<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+34.9%</text>
+<rect x="236" y="285" width="390.43" height="15" rx="3" fill="#64e3bf"/>
+<text x="637.43" y="299" font-size="18">129.7</text>
+<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+34.6%</text>
 <text x="36" y="357" font-size="21" font-weight="bold">Chat mix</text>
 <rect x="236" y="331" width="243.78" height="15" rx="3" fill="#94abc4"/>
 <text x="490.78" y="345" font-size="18">81.0</text>
-<rect x="236" y="354" width="343.70" height="15" rx="3" fill="#64e3bf"/>
-<text x="590.70" y="368" font-size="18">114.2</text>
-<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+41.0%</text>
+<rect x="236" y="354" width="342.61" height="15" rx="3" fill="#64e3bf"/>
+<text x="589.61" y="368" font-size="18">113.8</text>
+<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.5%</text>
 <text x="36" y="426" font-size="21" font-weight="bold">Postcard*</text>
 <rect x="236" y="400" width="291.03" height="15" rx="3" fill="#94abc4"/>
 <text x="538.03" y="414" font-size="18">96.7</text>
-<rect x="236" y="423" width="281.62" height="15" rx="3" fill="#64e3bf"/>
-<text x="528.62" y="437" font-size="18">93.6</text>
-<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#ffc180">-3.2%</text>
+<rect x="236" y="423" width="283.08" height="15" rx="3" fill="#64e3bf"/>
+<text x="530.08" y="437" font-size="18">94.0</text>
+<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#ffc180">-2.7%</text>
 <path d="M36 465H1084" stroke="#334960"/>
 <text x="36" y="499" font-size="17" fill="#bfd2e2">* One seeded sample per build. Cache reuse differed by two tokens.</text>
 </g></svg>
