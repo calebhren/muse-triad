@@ -32,10 +32,10 @@ int cudaGetLastError(){return 0;}
 int cudaFreeHost(void* p){free(p);--live;return 0;}
 constexpr int cudaHostAllocPortable=0,cudaErrorMemoryAllocation=1,cudaMemcpyDeviceToHost=2,cudaMemcpyHostToDevice=3;
 #define CK(x) assert(!(x))
-struct Layer{ bool swa=false; int cap=32768,nk=1; __half K[32768]={},V[32768]={}; };
-struct Card{int st=0; __half rfeat[1024]={}; std::array<Layer,2>L;int nk=1;
- Card(){L[1].swa=true;L[1].cap=3072;}};
-struct Model{Card cards[3];bool compact=false;int tmax=1024;};
+struct Layer{ bool swa=false; int cap=32768,nk=1; __half K[65536]={},V[65536]={}; };
+struct Card{int st=0; __half rfeat[1024]={}; std::array<Layer,4>L;int nk=1;
+ Card(){for(int i=0;i<3;i++){L[i].swa=true;L[i].cap=3072;}}};
+struct Model{Card cards[3];Model(){cards[0].L[3].nk=2;}bool compact=false;int tmax=1024;};
 struct Drafter{
  int top=0,pend=0,inj_lo=0,inj_hi=0;struct Draft{int nk=1;std::array<Layer,1>L;}D[3];
  void flush(){assert(!pend);}
@@ -92,11 +92,17 @@ int main(){
  e.select_owner(2,2);assert(!start(1,a,9216));mem(14000,2048,280);save(8192,true);
  assert(!live && !e.store[0].owner);mem();
  e.select_owner(2,2);assert(!start(1,a,9216));
+ auto &dual=e.M.cards[0].L[3], &lo=e.M.cards[1].L[3], &high=e.M.cards[2].L[3];
+ dual.K[5]=77;save(8192,true);assert(!live && !e.store[0].owner);
+ e.select_owner(2,2);assert(!start(1,a,9216));
+ lo.K[5]=77;dual.V[32768+5]=high.V[5]=92;
  e.M.cards[1].L[0].K[5]=271;save(8192,true);
- assert(e.store[0].published && live==6);
+ assert(e.store[0].published && live==5);
  assert(!start(2,a,9216)); // identical prompt, wrong authenticated owner
  e.finish_request(false);e.M.cards[1].L[0].K[5]=0;
+ dual.K[5]=lo.K[5]=dual.V[32768+5]=high.V[5]=0;
  assert(start(1,a,9350)==8192 && e.M.cards[1].L[0].K[5]==271);
+ assert(dual.K[5]==77 && lo.K[5]==77 && dual.V[32768+5]==92 && high.V[5]==92);
  assert(e.dr->inj_lo==9350-3056 && e.dr->top==8192);
  e.select_owner(2,2);assert(start(1,a,12000)==8192 && !e.dr->top);
  e.select_owner(2,2);assert(!start(1,b,9216)); // different prefix

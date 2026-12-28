@@ -30,11 +30,84 @@
             CK(cudaStreamSynchronize(K.st));
         });
     }
+    // Experimental. Keep only the two singleton KV banks of each global layer.
+    // Compare every byte from the cross rank on save. Never assume equality.
+    bool unique_global(Conv& v, int n, bool save) {
+        if(M.compact || n<=0) return false;
+        const size_t half=size_t(n)*HD*2;
+        std::array<size_t,3> need{};
+        const auto layers=M.cards[0].L.size();
+        for(int c=0;c<3;++c)if(M.cards[c].L.size()!=layers)return false;
+        for(size_t i=0;i<layers;++i){
+            const int cross=int(i/4%3);
+            for(int c=0;c<3;++c){
+                const auto& l=M.cards[c].L[i];
+                if(l.swa!=(i%4!=3))return false;
+                if(l.swa)continue;
+                if(l.nk!=(c==cross?2:1) || l.cap<n)return false;
+                if(c!=cross)need[c]+=2*half;
+            }
+        }
+        for(int c=0;c<3;++c){
+            auto& banks=v.kv[c];
+            const size_t nblk=(need[c]+HostPool::BLK-1)/HostPool::BLK;
+            if(save){
+                if(!banks.empty() || pk.pool.free_.size()<nblk)return false;
+                banks.reserve(nblk);
+                while(banks.size()<nblk)banks.push_back(pk.pool.get());
+            }
+            if(banks.size()!=nblk)return false;
+        }
+        all3([&](int c){
+            CK(cudaSetDevice(c));
+            auto& k=M.cards[c];
+            Parker::Copier cp{pk.pool,v.kv[c],save,k.st};
+            for(auto& l:k.L)if(!l.swa && l.nk==1){
+                cp(l.K,half);cp(l.V,half);
+            }
+            CK(cudaStreamSynchronize(k.st));
+        });
+        std::vector<unsigned char> check;
+        if(save)check.resize(slice);
+        std::array<size_t,3> offset{};
+        for(size_t i=3;i<layers;i+=4){
+            const int cross=int(i/4%3);
+            CK(cudaSetDevice(cross));
+            auto& k=M.cards[cross];
+            auto& l=k.L[i];
+            for(int j=0;j<2;++j){
+                const int src=(cross+1+j)%3;
+                for(int kv=0;kv<2;++kv){
+                    auto* ptr=reinterpret_cast<unsigned char*>((kv?l.V:l.K)+size_t(j)*l.cap*HD);
+                    for(size_t idx=0;idx<half;){
+                        const size_t at=offset[src], blk=at/HostPool::BLK, off=at%HostPool::BLK;
+                        const size_t span=std::min(half-idx,HostPool::BLK-off);
+                        const size_t count=save?std::min(span,slice):span;
+                        auto* base=v.kv[src][blk]+off;
+                        if(save){
+                            CK(cudaMemcpyAsync(check.data(),ptr+idx,count,cudaMemcpyDeviceToHost,k.st));
+                            CK(cudaStreamSynchronize(k.st));
+                            if(memcmp(check.data(),base,count)){
+                                std::fprintf(stderr,"P6 unequal KV %zu %d %d\n",i,j,kv);
+                                return false;
+                            }
+                        }else CK(cudaMemcpyAsync(ptr+idx,base,count,cudaMemcpyHostToDevice,k.st));
+                        idx+=count;offset[src]+=count;
+                    }
+                }
+            }
+            if(!save)CK(cudaStreamSynchronize(k.st));
+        }
+        if(save)std::fprintf(stderr,"P6 duplicate bytes verified %zu\n",offset[0]+offset[1]+offset[2]);
+        return offset==need;
+    }
     void restore_frame(Boundary& b,bool test){
         auto& data=b.data;
         auto& ss=data.snaps.at(0);
         if(test){pk.pool.mismatch.store(false);pk.pool.tested.store(0);pk.pool.roundtrip=true;}
-        pk.global_kv(data,data.nprompt,false);
+        if(b.park) {
+            if(!unique_global(data,data.nprompt,false))throw std::runtime_error("bad KV checkpoint");
+        }else pk.global_kv(data,data.nprompt,false);
         pk.restore(ss);
         pk.pool.roundtrip=false;
         if(test){
@@ -180,7 +253,7 @@
             for(auto& l:M.cards[c].L){
                 const size_t row=size_t(l.nk)*HD*4;
                 if(l.swa)r+=row*std::min(pos,l.cap);
-                else g+=row*pos;
+                else if(!parking || l.nk==1)g+=row*pos;
                 need+=2*row*p;
             }
             if(!parking)r+=size_t(D2L)*std::min(D2RING,pos+WMAX)*dr->D[c].nk*HD*4;
@@ -427,7 +500,11 @@
             return;
         }
         pk.take(b.data.snaps,skip_to,hi,parking);
-        pk.global_kv(b.data,skip_to,true);
+        if(parking){
+            try {
+                if(!unique_global(b.data,skip_to,true)){discard(b.owner-1);return;}
+            } catch(const std::bad_alloc&){discard(b.owner-1);return;}
+        }else pk.global_kv(b.data,skip_to,true);
         b.data.toks=toks;b.data.nprompt=skip_to;b.age=++tick;
         if(mode==1)restore_frame(b,true);
         size_t used=b.data.blocks()*HostPool::BLK+b.data.toks.capacity()*sizeof(int);
