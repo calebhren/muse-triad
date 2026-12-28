@@ -1,6 +1,8 @@
 # Muse Glimmer on three Tesla P100s
 
-Local review branch of the Duet Quick 896K implementation, based on [Scream-P100](https://github.com/Megla123/Scream-P100). The release target is three 16 GiB PCIe P100s, full peer access, INT4 Q4_K target and DFlash weights, F16 KV, 917,504 total context tokens and the existing external 150 W limits. No driver modifications are part of this project.
+[Set up a new machine](SETUP.md) | [Private RC2 release](https://github.com/calebhren/muse-triple-p100/releases/tag/rc2) | [Benchmark results](PARKING_RESULTS.md)
+
+Private Duet Quick 896K implementation, based on [Scream-P100](https://github.com/Megla123/Scream-P100). The release target is three 16 GiB PCIe P100s, full peer access, INT4 Q4_K target and DFlash weights, F16 KV, 917,504 total context tokens and the existing external 150 W limits. No driver modifications are part of this project.
 
 This private [Duet Quick RC2](RC2.md) package carries forward the guarded Pascal build, owner-scoped tokenizer, vision watchdog and per-thread date support. It adds [owner-isolated conversation checkpoints](PARKING_RESULTS.md) with a guarded 1 GiB ceiling per identity. The generic pool remains disabled. See [RC1 measurements](RESULTS.md) for the prior release. No production deployment is implied.
 
@@ -9,7 +11,7 @@ The release directory contains the profile and local launcher template. The priv
 ## Architecture
 
 - The 52-layer engine splits the 19,968-wide FFN into three 6,656-wide parts. The noncompact attention path assigns 12, 12 and 8 query heads and rotates the rank that spans both KV groups on global layers. The vocabulary and DFlash also use three GPUs.
-- The wrapper streams one generation at a time. Two authenticated owners can each keep one guarded prompt prefix. Full conversation parking stays off. Owner routing, the title-specific effort rule and the cache admission tests are specific to this fork.
+- The wrapper streams one generation at a time. Two authenticated owners can each keep one guarded prompt prefix. The generic pool stays off. RC2 reuses eligible prefixes within each guarded owner slot. Owner routing, the title-specific effort rule and the cache admission tests are specific to this fork.
 - Still images and silent video frame pairs use a separate projector process. Its deadline is per image or pair. Production model paths, boot helpers, model weights, desktop integration and credentials are excluded.
 
 ## Build and check locally
@@ -36,7 +38,7 @@ Use [llama.cpp](https://github.com/ggml-org/llama.cpp) at 7e99755453eb8bde3054c9
 
 The wrapper requires gguf-py and Jinja2. The isolated decoder imports PyAV and Pillow from a sibling deps directory or the Python environment. CPU decode checks used av 19.1.0 and Pillow 13.0.0. Supply matching runtime library directories under MG_RUNTIME/lib and MG_RUNTIME/lib-cuda separately. Never serve using CUDA link stubs. [Tokenizer validation](engine-mg/serve/tokenizer/README.md) covers shadow mode.
 
-Historical layout, to be rechecked against actual topology before deployment, used PCI bus order, text ranks outer/outer/middle and vision ranks middle/outer/outer. Split vision used MG_SPLIT_VISION=1, GGML_CUDA_DEVICES=1, VISION_0=340 and VISION_2=860 with FP32 projector computation. The historical 1,588 MiB allocation left 388 MiB on the middle GPU. Do not rely on the helper defaults. The engine used MG_CHUNK=1024 with MG_BOUNDARY=4, MG_SHARED_SNAP=0 and MG_PARK_MIB=0. The new wrapper enforces those isolation settings for its child and rejects MG_READ_POWER. Preserve the production profile's remaining dispatch options when testing. The wrapper requires explicit context configuration for 896K. This snapshot deliberately has no automatic launcher.
+Historical layout, to be rechecked against actual topology before deployment, used PCI bus order, text ranks outer/outer/middle and vision ranks middle/outer/outer. Split vision used MG_SPLIT_VISION=1, GGML_CUDA_DEVICES=1, VISION_0=340 and VISION_2=860 with FP32 projector computation. The historical 1,588 MiB allocation left 388 MiB on the middle GPU. Do not rely on the helper defaults. The engine used MG_CHUNK=1024 with MG_BOUNDARY=4, MG_SHARED_SNAP=0 and MG_PARK_MIB=0. The new wrapper enforces those isolation settings for its child and rejects MG_READ_POWER. Preserve the production profile's remaining dispatch options when testing. The wrapper requires explicit context configuration for 896K. Use candidate.sh from the extracted package to launch manually. No automatic installer is included.
 
 ## Provenance
 
