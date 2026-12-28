@@ -2109,6 +2109,8 @@ static int serve_main(int argc, char** argv) {
     Engine* E = new Engine(*M);
     Drafter* dr = !a.mtp.empty() && a.mtp != "none" ? new Drafter(*M, *E, a.mtp) : nullptr;   // --mtp DFLASH.gguf --spec 7
     MgServe S(*M, *E, dr);
+    if (S.enabled() && env("MG_OWNER_RECLAIM") && std::atoi(env("MG_OWNER_RECLAIM"))==1 && env("MG_EMB_RAM") && std::atoi(env("MG_EMB_RAM"))==1)
+        M->g.release_cold_weights();
     return q4e::serve(S, a);
 }
 

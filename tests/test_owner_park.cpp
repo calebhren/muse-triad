@@ -58,7 +58,7 @@ struct State:Base{
 #include "boundary.inc"
 };
 void mem(int mb=14000,int swap=2048,int written=20){
- auto f=fopen("meminfo","w");fprintf(f,"MemAvailable: %d kB\nSwapFree: %d kB\n",1024*mb,1024*swap);fclose(f);
+ auto f=fopen("meminfo","w");fprintf(f,"MemFree: 4194304 kB\nMemAvailable: %d kB\nSwapFree: %d kB\n",1024*mb,1024*swap);fclose(f);
  f=fopen("pressure_mock","w");fprintf(f,"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n");fclose(f);
  f=fopen("vmstat","w");fprintf(f,"pswpout %d\n",written);fclose(f);
 }

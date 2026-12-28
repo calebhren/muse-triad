@@ -108,6 +108,22 @@ GgufMin::GgufMin(const std::string& first) {
     if (const char* x = std::getenv("Q4E_EXTRA_GGUF")) load(x, false, true);
 }
 
+// After all ranks have finished loading, the embeddings are in ordinary RAM.
+// Relinquish the process's clean, read-only GGUF file pages. Keep the mapping
+// valid. Advise only this loader's input, never unrelated files or dirty data.
+void GgufMin::release_cold_weights() const {
+    constexpr size_t mib=size_t(1)<<20;
+    for(const auto& m:maps_){
+        if(!m.base||m.fd<0||m.size<128*mib)continue;
+        const int trim=madvise(static_cast<char*>(m.base)+64*mib,m.size-64*mib,MADV_DONTNEED);
+        if(trim!=0){std::fprintf(stderr,"PARK mapping advice unavailable\n");continue;}
+        // Limit advice to a bounded tail region. The kernel decides how much to reclaim.
+        const size_t first=std::max(size_t(64),m.size/mib>5120?m.size/mib-5120:0)*mib;
+        const int cold=posix_fadvise(m.fd,off_t(first),off_t(m.size-first),POSIX_FADV_DONTNEED);
+        std::fprintf(stderr,"PARK cold weights advice %d size_mib %zu\n",cold,(m.size-first)/mib);
+    }
+}
+
 GgufMin::~GgufMin() {
     for (auto& m : maps_) {
         if (m.base) munmap(m.base, m.size);

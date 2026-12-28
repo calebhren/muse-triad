@@ -97,13 +97,21 @@
     bool headroom(size_t bytes) {
         int left=Parker::avail_mib();
         if(permit!=2 || (bytes && left<10240) || left<9216+int((bytes+MiB-1)/MiB))return false;
-        long swap=-1;
+        long swap=-1,free_kib=-1;
         if(auto* f=std::fopen("/proc/meminfo","r")){
             char line[160];
-            while(std::fgets(line,sizeof line,f))if(std::sscanf(line,"SwapFree: %ld",&swap)==1)break;
+            while(std::fgets(line,sizeof line,f)){
+                std::sscanf(line,"SwapFree: %ld",&swap);
+                std::sscanf(line,"MemFree: %ld",&free_kib);
+            }
             std::fclose(f);
         }
-        if(swap<1024*1024)return false;
+        // Reserve space for the ordinary prompt snapshot as well as active
+        // requests. File cache reclaimability alone does not guarantee this.
+        if(swap<1024*1024 || free_kib<0 || size_t(free_kib)<(bytes>>10)+768*1024){
+            std::fprintf(stderr,"PARK free guard %ld swap %ld need %zu KiB\n",free_kib,swap,(bytes>>10)+768*1024);
+            return false;
+        }
         long writes=-1;
         if(auto* f=std::fopen("/proc/vmstat","r")){
             char line[160];
@@ -303,7 +311,8 @@
             parking=true;
             // Save complete target chunks. A far-away suffix needs no preceding
             // draft rows. Three checked feature blocks suffice for a shorter return.
-            skip_to=std::min(skip_to,p+24*1024);
+            // Keep template delimiters out of the parked prefix when possible.
+            skip_to=std::min(p+((n-p-64)/1024)*1024,p+24*1024);
             while(skip_to>=p+4096 && compact_estimate(skip_to,p)+slack_bytes>entry_cap())skip_to-=1024;
             if(skip_to<p+4096 || !headroom(compact_estimate(skip_to,p)+slack_bytes))return p;
         }

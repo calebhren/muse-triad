@@ -15,7 +15,7 @@ def estimate(position,origin=0):
 def plan(n,cap,origin=0):
     if cap not in (800,1024) or n-origin<=7168 or n-origin>65536 or not 0<=origin<=256:
         return 0
-    return max((p for p in range(origin+4096,min(n,origin+24577),1024)
+    return max((p for p in range(origin+4096,min(n-63,origin+24577),1024)
                 if estimate(p,origin)<=cap),default=0)
 if __name__=='__main__':
     for cap in [800,1024]:
