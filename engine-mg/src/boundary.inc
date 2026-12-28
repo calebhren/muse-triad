@@ -79,7 +79,7 @@
     // One optional entry per authenticated owner. Never use the unscoped Parker list.
     int park_cap = env("MG_OWNER_MIB") ? std::atoi(env("MG_OWNER_MIB")) : 0;
     unsigned seen_owners=0;
-    long park_writes=-1;
+    long park_writes=-1, park_swap=-1, park_stall=-1;
     int pending_slot=0;
     bool parking=false;
     bool enabled() const {return park_cap==800 || park_cap==1024;}
@@ -96,7 +96,7 @@
     // The host process supplies the pressure decision; recheck the live reserve at allocation.
     bool headroom(size_t bytes) {
         int left=Parker::avail_mib();
-        if(permit!=2 || left<10240 || left<9216+int((bytes+MiB-1)/MiB))return false;
+        if(permit!=2 || (bytes && left<10240) || left<9216+int((bytes+MiB-1)/MiB))return false;
         long swap=-1;
         if(auto* f=std::fopen("/proc/meminfo","r")){
             char line[160];
@@ -110,8 +110,29 @@
             while(std::fgets(line,sizeof line,f))if(std::sscanf(line,"pswpout %ld",&writes)==1)break;
             std::fclose(f);
         }
-        if(writes<0 || (park_writes>=0 && park_writes!=writes))return false;
-        park_writes=writes;
+        long stall=-1;
+        if(auto* f=std::fopen("/proc/pressure/memory","r")){
+            char line[256];
+            while(std::fgets(line,sizeof line,f)){
+                if(std::strncmp(line,"full ",5))continue;
+                const char* total=std::strstr(line,"total=");
+                double avg=-1;
+                if(!total || std::sscanf(total,"total=%ld",&stall)!=1 ||
+                   std::sscanf(line,"full avg10=%lf",&avg)!=1 || !(avg>=0 && avg<=1.5))stall=-1;
+                break;
+            }
+            std::fclose(f);
+        }
+        if(writes<0 || stall<0)return false;
+        // All samples are cumulative from admission. No resetting the baseline
+        // between copying the features, pinning memory and committing the slot.
+        if(park_writes<0){park_writes=writes;park_swap=swap;park_stall=stall;}
+        if(writes<park_writes || stall<park_stall || writes-park_writes>=256 ||
+           swap+1024<park_swap || stall-park_stall>=50000){
+            std::fprintf(stderr,"PARK skipped pressure pages %ld swap_free_delta_kib %ld stall_us %ld\n",
+                         writes-park_writes,swap-park_swap,stall-park_stall);
+            return false;
+        }
         return true;
     }
     bool park_access(int owner,int pos,int n,const int* ids,int p){
@@ -165,7 +186,7 @@
         return true;
     }
     // Each verified owner has a separate probe and a lazy checkpoint.
-    // Up to 2 x 800 MiB, and only under ample available RAM.
+    // Admission is per owner, 800 MiB by default with optional guarded long slots.
     struct Probe {int start=-1; std::vector<int> ids;} probes[2];
     int live_owner=0, permit=0;
     void discard(int k){
@@ -331,7 +352,7 @@
         if(early)std::fprintf(stderr,"BND early owner %d available %d\n",owner,available);
         if(store[1-k].owner && !store[k].owner && available<10240)discard(1-k);
         auto& b=store[k];
-        if(enabled())discard(k);
+        if(enabled() && b.owner)discard(k);
         else pk.release(b.data);
         b.data=Conv{};
         b.park=parking;b.published=false;

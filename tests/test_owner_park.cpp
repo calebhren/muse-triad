@@ -59,11 +59,15 @@ struct State:Base{
 };
 void mem(int mb=14000,int swap=2048,int written=20){
  auto f=fopen("meminfo","w");fprintf(f,"MemAvailable: %d kB\nSwapFree: %d kB\n",1024*mb,1024*swap);fclose(f);
+ f=fopen("pressure_mock","w");fprintf(f,"full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n");fclose(f);
  f=fopen("vmstat","w");fprintf(f,"pswpout %d\n",written);fclose(f);
 }
 int main(){
  setenv("MG_PARK_MIB","0",1);setenv("MG_OWNER_MIB","800",1);
  mem(); static State e;
+ e.permit=2; assert(e.headroom(800));mem(14000,2048,24);assert(e.headroom(0));
+ mem(14000,2046,24);assert(!e.headroom(0));mem();
+ remove("pressure_mock");assert(!e.headroom(0));mem();
  std::vector<int>a(20000,444),b=a;b[0]=666;
  auto start=[&](int id,std::vector<int>& ids,int n,int permit=2){
     e.select_owner(id,permit);return e.resume_chunks(ids.data(),n,0,id);
@@ -85,7 +89,7 @@ int main(){
  assert(!start(1,a,9216));save(8192,false);assert(!live); // cancelled after save
  e.select_owner(2,2);assert(!start(1,a,9216));alloc_left=3;save(8192,true);
  assert(!live && !e.store[0].owner);alloc_left=100;
- e.select_owner(2,2);assert(!start(1,a,9216));mem(14000,2048,21);save(8192,true);
+ e.select_owner(2,2);assert(!start(1,a,9216));mem(14000,2048,280);save(8192,true);
  assert(!live && !e.store[0].owner);mem();
  e.select_owner(2,2);assert(!start(1,a,9216));
  e.M.cards[1].L[0].K[5]=271;save(8192,true);
