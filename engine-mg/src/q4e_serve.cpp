@@ -522,6 +522,7 @@ GenRequest parse_gen(const std::string& line, int vocab, int img_pad, int width)
         if (k == "img_keys") {
             for (const std::string& h : split_commas(v)) img_keys.push_back(field_hex64(k, h));
         }
+        else if (k == "prefix6") r.prefix6 = field_int(k, v);
         else if (k == "admit") r.admission = field_int(k, v);
         else if (k == "owner") r.owner = field_int(k, v);
         else if (k == "temperature") r.s.temperature = field_float(k, v);
@@ -1222,6 +1223,7 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
                 continue;
             }
             e.select_owner(r.owner,r.admission);
+            e.prefix6_hint(r.prefix6);
             e.set_images(r.with_rows(e.image_width()));   // the request's pictures (none: text positions), before anything is read
             e.batch_adopt(r.ids.data(), (int) r.ids.size());
             const auto t0 = Clock::now();

@@ -561,6 +561,21 @@ STATE = {"ready": False, "busy": False, "n_total": 0, "n_cache": 0, "n_done": 0,
 TOTALS = {"prompt_tokens": 0, "prompt_seconds": 0.0, "cached_tokens": 0, "predicted": 0, "predicted_seconds": 0.0}
 LOCK = threading.Lock()
 
+# Advisory boundaries only. The engine still checks the complete saved tokens
+# and state, keyed solely by the authenticated identity.
+def stable_end6(ids, msgs, tools, body, owner):
+    if os.getenv("MG_HINT6")!="1" or not tools or not 4096<len(ids)<=131328:
+        return 0
+    try:
+        first=next(i for i,m in enumerate(msgs) if m["role"]=="user")
+        if not all(m["role"] in ("system","developer") for m in msgs[:first]):
+            return 0
+        probe=msgs[:first]+[dict(role="user",content="\u2206")]
+        ref=TOK.ids(render(probe,tools,effort_of(body),"",body.get("response_format"),date_of(body)),True,owner)
+        same=next((i for i,(x,y) in enumerate(zip(ids,ref)) if x!=y),min(len(ids),len(ref)))
+        return same if same>=4096 else 0
+    except (KeyError,TypeError,ValueError,StopIteration,RuntimeError,jinja2.exceptions.TemplateError):
+        return 0
 
 class Admission:
     """Read Linux pressure counters at each slot acquisition. The client has no override."""
@@ -678,10 +693,11 @@ class Engine:
 ENGINE = None
 
 
-def gen_line(ids, mx, body, emb=None, keys=None, owner=0, admit=0):
+def gen_line(ids, mx, body, emb=None, keys=None, owner=0, admit=0, hint=0):
     kv = [f"img_keys={','.join(keys)}"] if emb else []
 
     kv.extend([f"owner={owner}",f"admit={admit}"])
+    if hint:kv.append(f"prefix6={hint}")
     def num(key, name, conv=float):
         v = body.get(key)
         if v is not None:
@@ -844,6 +860,7 @@ class ChatStream:
         h.close_connection = True
         h.connection.settimeout(10)
         try:
+            if os.getenv("MG_FAST_STREAM6")=="1":h.connection.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
             h.send_response(200)
             h.send_header("Content-Type", "text/event-stream")
             h.send_header("Cache-Control", "no-cache")
@@ -878,6 +895,71 @@ class ChatStream:
         self.event({"tool_calls": [{"index": self.calls, "id": "call_" + uuid.uuid4().hex[:24], "type": "function",
                                     "function": {"name": val["name"], "arguments": val["arguments"]}}]})
         self.calls += 1
+
+
+# Optional local boot profiles contain only operator-supplied system text and
+# tool schemas. Never learn, serialize or restore users' messages from disk.
+FOREGROUND6=threading.Event()
+
+def prepare6():
+    path=os.getenv("MG_BOOT_PROFILE6")
+    if not path or os.getenv("MG_PREFIX6")!="1":return
+    try:
+        import stat
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as profile:
+            st = os.fstat(profile.fileno())
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
+                    or st.st_mode & 0o077 or st.st_size > 1024 * 1024):
+                raise ValueError("invalid file")
+            data = profile.read(1024 * 1024 + 1)
+            if len(data) > 1024 * 1024:
+                raise ValueError("invalid size")
+            entries = json.loads(data)
+        if not isinstance(entries,list) or not 1<=len(entries)<=12:raise ValueError("invalid profile count")
+        while not STATE["ready"]:
+            if FOREGROUND6.wait(.25):return
+        if FOREGROUND6.wait(12):return
+        deadline=time.monotonic()+180
+        for i,item in enumerate(entries):
+            if FOREGROUND6.is_set() or time.monotonic()>=deadline:return
+            if set(item)!={"owner","system","tools","effort"}:raise ValueError("invalid template")
+            owner=item["owner"]
+            if type(owner)!=int or owner not in (1,2) or owner==2 and not SECOND:return
+            if not isinstance(item["system"],str) or not isinstance(item["tools"],list) or item["effort"] not in EFFORT:return
+            msgs=[{"role":"system","content":item["system"]},{"role":"user","content":"Ready."}]
+            ids=TOK.ids(render(msgs,item["tools"],item["effort"],"",None,date_of({})),True,owner)
+            if not 1<=len(ids)<=32768:return
+            # Start only on a quiet, pressure-free host. A single authenticated
+            # foreground submission ends all remaining preparation for this launch.
+            while not FOREGROUND6.is_set() and time.monotonic()<deadline:
+                if not LOCK.acquire(blocking=False):return
+                try:
+                    if FOREGROUND6.is_set() or STATE["requests"]:return
+                    if GATE.sample()==2:break
+                finally:
+                    LOCK.release()
+                FOREGROUND6.wait(2)
+            else:return
+            if not LOCK.acquire(blocking=False):return
+            try:
+                if FOREGROUND6.is_set() or STATE["requests"] or GATE.sample()!=2:return
+                start=time.monotonic()
+                ENGINE.send(gen_line(ids,1,dict(temperature=0,seed=42),owner=owner,admit=2,hint=len(ids)-1))
+                stopped=False
+                while True:
+                    line=ENGINE.line(.08)
+                    if line and line.startswith(("DONE ","ERR ")):break
+                    if not stopped and (FOREGROUND6.is_set() or time.monotonic()>=deadline):
+                        ENGINE.send("STOP")
+                        stopped=True
+                if line.startswith("ERR "):return
+                if TRACE_PRIVATE:print("PREP6",i,len(ids),round(time.monotonic()-start,3),int(stopped),flush=True,file=sys.stderr)
+                if stopped:return
+            finally:LOCK.release()
+        if TRACE_PRIVATE:print("PREP6 complete",flush=True,file=sys.stderr)
+    except Exception as ex:
+        print("PREP6 skipped",type(ex).__name__,flush=True,file=sys.stderr)
 
 
 class H(BaseHTTPRequestHandler):
@@ -990,6 +1072,7 @@ class H(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
     def chat(self, body):
+        FOREGROUND6.set()
         t0 = time.time()
         if not STATE["ready"]:
             return self._send(503, {"error": {"message": "Loading model", "code": 503}})
@@ -1003,6 +1086,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(400, {"error": {"message": str(ex)}})
         except Exception as ex:
             return self._send(500, {"error": {"message": str(ex)}})
+        hint=0 if pics else stable_end6(ids,msgs,tools,body,self.owner)
         t_tok = time.time() - t0
         room = A.ctx - len(ids) - 1 - ENGINE_SPARE
         if room < 1:
@@ -1042,7 +1126,7 @@ class H(BaseHTTPRequestHandler):
             STATE.update(busy=True,owner=self.owner, n_total=len(ids), n_cache=0, n_done=0, n_decoded=0, t_start=time.time())
             STATE["requests"] += 1
             admit=GATE.sample()
-            ENGINE.send(gen_line(ids,mx,body,emb,keys,self.owner,admit))
+            ENGINE.send(gen_line(ids,mx,body,emb,keys,self.owner,admit,hint))
             pp = Parts(tools)
             think, content, calls = [], [], []
             out = []
@@ -1184,4 +1268,5 @@ if __name__ == "__main__":
     srv = ThreadingHTTPServer((A.host, A.port), H)
     srv.daemon_threads = True
     print(f"mg_server: {A.alias} on {A.host}:{A.port}, ctx {A.ctx}", file=sys.stderr, flush=True)
+    if os.getenv("MG_PREP6")=="1":threading.Thread(target=prepare6,daemon=True).start()
     srv.serve_forever()

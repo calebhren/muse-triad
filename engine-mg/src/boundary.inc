@@ -1,12 +1,14 @@
     // Private process-local text checkpoints. Normal rewind and its snapshot
     // eviction decisions have already run. Never short-circuit final chunks.
+    static constexpr int slot_count=6;
     struct Boundary {
         bool park=false,published=false;
         Conv data;
         int start=0, total=0, owner=0;
         std::vector<unsigned char> origin[3], feat[3];
         long age=0;
-    } store[2];
+        size_t charge=0;
+    } store[slot_count];
     int mode=optflow("MG_BOUNDARY"), planned=0, skip_to=0, orig=0, full_len=0;
     long tick=0;
     bool had_image=false;
@@ -149,7 +151,7 @@
     static constexpr size_t compact_limit=size_t(800)<<20;
     static constexpr size_t slice=size_t(4)<<20;
 
-    // One optional entry per authenticated owner. Never use the unscoped Parker list.
+    // One default entry per authenticated owner. Never use the unscoped Parker list.
     int park_cap = env("MG_OWNER_MIB") ? std::atoi(env("MG_OWNER_MIB")) : 0;
     unsigned seen_owners=0;
     long park_writes=-1, park_swap=-1, park_stall=-1;
@@ -300,11 +302,12 @@
             pk.pool.free_.pop_back();
             pk.pool.total-=HostPool::BLK;--blocks;
         }
-        probes[k]=Probe{};
+        if(k<2)probes[k]=Probe{};
     }
     void drop_all(){
         if(store[0].owner || store[1].owner)std::fprintf(stderr,"BND pressure drop\n");
-        discard(0);discard(1);planned=0;permit=0;
+        for(int k=0;k<slot_count;++k)discard(k);
+        pending_slot=0;planned=0;permit=0;
     }
     bool reserve_optional(size_t count){
         auto& pool=pk.pool;
@@ -312,7 +315,7 @@
         try {pool.free_.reserve(std::max(count,was));}
         catch(const std::bad_alloc&) {return false;}
         while(pool.free_.size()<count){
-            if(parking && !headroom((count-pool.free_.size())*HostPool::BLK)){
+            if((parking || multi_prefix()) && !headroom((count-pool.free_.size())*HostPool::BLK)){
                 while(pool.free_.size()>was){
                     CK(cudaFreeHost(pool.free_.back()));pool.free_.pop_back();pool.total-=HostPool::BLK;
                 }
@@ -353,6 +356,7 @@
         if(mode!=4)return;
         int available=Parker::avail_mib();
         if(id<1||id>2||permit<=0||available<floor_mib){drop_all();return;}
+        if(multi_prefix()){trim6(id,available,retain && available>=allocation_floor);return;}
         if(enabled() && available<floor_mib+128){
             for(int k=0;k<2;++k)if(store[k].park)discard(k);
         }
@@ -364,6 +368,137 @@
             std::fprintf(stderr,"BND trim to one\n");
         }
     }
+    // Additional slots are interleaved by authenticated owner. Never dispatch on
+    // an application label or trust a server hint to identify a cache hit.
+    int prefix6_limit=0;
+    void prefix6_hint(int n) override {prefix6_limit=n;}
+    const int prefix6_chunks=optflow("MG_PREFIX6_CHUNKS");
+    const bool prefix6=optflow("MG_PREFIX6")==1;
+    bool multi_prefix() const {return prefix6 && mode==4 && enabled();}
+    size_t charged6(int owner,int omit=-1) const {
+        size_t sum=0;
+        for(int k=owner-1;k<slot_count;k+=2)
+            if(k!=omit)sum+=store[k].charge;
+        return sum;
+    }
+    static size_t footprint6(const Boundary& b){
+        size_t used=b.data.blocks()*HostPool::BLK+b.data.toks.capacity()*sizeof(int);
+        for(int c=0;c<3;++c)used+=b.feat[c].capacity()+b.origin[c].capacity();
+        return used;
+    }
+    // The original pressure gate still decides retention. On a shrink event
+    // retain at most the most recent checkpoint of the current identity.
+    void trim6(int owner,int available,bool hold){
+        int keep=-1;
+        for(int k=0;k<slot_count;++k){
+            const auto& b=store[k];
+            if(b.park && available<floor_mib+128)discard(k);
+            else if(b.published && b.owner==owner && (keep<0||b.age>store[keep].age))
+                keep=k;
+        }
+        if((permit==1 && !hold)||available<floor_mib+128){
+            for(int k=0;k<slot_count;++k)
+                if(k!=keep && store[k].owner)discard(k);
+        }
+    }
+    bool shape6(const Boundary& b,int p,int n,int owner) const {
+        const int pos=b.data.nprompt;
+        if(!b.published || !b.age || b.owner!=owner || b.start!=p ||
+           pos-p<4096 || (pos-p)%1024 || pos>=n ||
+           int(b.data.toks.size())!=pos || b.data.snaps.size()!=1 ||
+           b.feat[0].size()!=3*feature_bytes)return false;
+        const auto& s=b.data.snaps.front();
+        return s.target_only==b.park && s.pos==pos && s.hi==pos;
+    }
+    int resume6(const int* ids,int n,int p,int owner,double before){
+        const int first=owner-1;
+        Boundary start;
+        bool captured=false;
+        auto capture=[&](){
+            if(!captured){initial_state(start,p);captured=true;}
+        };
+        int best=-1, empty=-1, oldest=-1, shared=0;
+        for(int k=first;k<slot_count;k+=2){
+            const auto& b=store[k];
+            if(!b.owner){if(empty<0)empty=k;continue;}
+            if(b.owner!=owner)throw std::runtime_error("misplaced checkpoint");
+            if(oldest<0 || b.age<store[oldest].age)oldest=k;
+            if(!b.published || b.start!=p)continue;
+            const int same=common(b.data.toks,ids,n);
+            // A near miss can guide the next *save* boundary only. Restoring
+            // a truncated prefix out of a longer sliding ring is never valid.
+            if(same<b.data.nprompt && same>=p+4096)shared=std::max(shared,same);
+            if(!shape6(b,p,n,owner) || same!=b.data.nprompt ||
+               (best>=0 && store[best].data.nprompt>=b.data.nprompt))continue;
+            capture();
+            if(p && (start.origin[0]!=b.origin[0] || start.origin[1]!=b.origin[1] ||
+                     start.origin[2]!=b.origin[2]))continue;
+            best=k;
+        }
+        if(best>=0){
+            auto& b=store[best];
+            restore_frame(b,false);
+            if(b.park || b.total!=n)replay(b,n);
+            b.age=++tick;
+            std::fprintf(stderr,"P8 hit owner %d slot %d origin %d restored %d total %d ms %.3f\n",
+                         owner,best,p,b.data.nprompt,n,(now_s()-before)*1000);
+            return b.data.nprompt;
+        }
+        if(permit!=2 || n-p>131072)return p;
+        parking=n-p>7168;
+        const int limit=prefix6_chunks>=4 && prefix6_chunks<=100?prefix6_chunks:100;
+        skip_to=std::min(p+limit*1024,p+((n-p-(parking && prefix6_limit<p+4096?64:1))/1024)*1024);
+        if(prefix6_limit>=p+4096 && prefix6_limit<skip_to)
+            skip_to=p+((prefix6_limit-p)/1024)*1024;
+        if(shared>=p+4096 && shared<skip_to)
+            skip_to=p+((shared-p)/1024)*1024;
+        if(skip_to<p+4096)return p;
+        // Target-only saves handle chunks preceding the draft horizon.
+        if(n-D2RING+2*WMAX>=skip_to)parking=true;
+        const int available=Parker::avail_mib();
+        if(available<(parking?allocation_floor:8192))return p;
+        const size_t ceiling=size_t(park_cap)*MiB;
+        const size_t host=capacity_now();
+        const int requested=skip_to;
+        auto plan=[&](int omit){
+            const size_t charged=charged6(owner,omit);
+            if(charged>=ceiling)return p;
+            const size_t budget=std::min(std::min(ceiling-charged,entry_cap()),host);
+            int pos=requested;
+            while(pos>=p+4096 && compact_estimate(pos,p)+slack_bytes>budget)pos-=1024;
+            return pos;
+        };
+        int k=empty;
+        skip_to=k<0?p:plan(k);
+        // Replacement needs the same full token probe twice. Never evict the
+        // other owner to fill a new slot, even when MemAvailable looks ample.
+        auto& probe=probes[first];
+        const bool seen=probe.start==p && int(probe.ids.size())==requested &&
+                        std::equal(probe.ids.begin(),probe.ids.end(),ids);
+        if(!seen){probe.ids.assign(ids,ids+requested);probe.start=p;}
+        if(skip_to<p+4096){
+            if(!seen || oldest<0)return p;
+            k=oldest;
+            skip_to=plan(k);
+            if(skip_to<p+4096)return p;
+        }
+        if(n-D2RING+2*WMAX>=skip_to)parking=true;
+        if(!parking && !seen && available<(charged6(3-owner)?10240:9216))return p;
+        const size_t charge=compact_estimate(skip_to,p)+slack_bytes;
+        if(!headroom(charge))return p;
+        capture();
+        if(!headroom(charge))return p;
+        if(store[k].owner)discard(k);
+        auto& b=store[k];
+        b.park=parking;b.owner=owner;b.start=p;b.total=n;b.charge=charge;
+        for(int c=0;c<3;++c)b.origin[c]=std::move(start.origin[c]);
+        try{b.feat[0].resize(3*feature_bytes);}
+        catch(const std::bad_alloc&){discard(k);return p;}
+        pending_slot=planned=k+1;
+        std::fprintf(stderr,"P8 plan owner %d slot %d origin %d pos %d charge %zu combined %zu\n",
+                     owner,k,p,skip_to,charge,charged6(owner));
+        return p;
+    }
     int resume_chunks(const int* ids,int n,int p,int owner) override {
         planned=0;
         const bool images=!E.imgs.empty();
@@ -374,6 +509,7 @@
            (int)toks.size()!=p||short_read>=1024||Parker::avail_mib()<floor_mib)return p;
         const double before=now_s();
         orig=p;full_len=n;skip_to=p+((n-p-1)/1024)*1024;
+        if(multi_prefix())return resume6(ids,n,p,owner,before);
         const int slot=owner-1;
         auto& prev=store[slot];
         const bool multi=enabled() && seen_owners==3;
@@ -481,7 +617,8 @@
     }
     void on_boundary(int pos,int t){
         if(!planned||t!=1024||pos+t>skip_to)return;
-        auto& b=store[planned-1];
+        const int k=planned-1;
+        auto& b=store[k];
         int i=(pos-(skip_to-3072))/1024;
         if(i>=0 && Parker::avail_mib()<floor_mib){drop_all();return;}
         if(i>=0&&i<3&&!compact_save(b,i)){
@@ -500,24 +637,26 @@
         }
         const double t0=now_s();
         const auto blocks=(compact_estimate(skip_to,0)-3*feature_bytes-slice-size_t(skip_to)*sizeof(int))/HostPool::BLK;
-        if((parking && !headroom(blocks*HostPool::BLK))||!reserve_optional(blocks)){
-            discard(b.owner-1);
+        if(((parking || multi_prefix()) && !headroom(blocks*HostPool::BLK))||!reserve_optional(blocks)){
+            discard(k);
             std::fprintf(stderr,"BND optional allocation skipped\n");
             return;
         }
         pk.take(b.data.snaps,skip_to,hi,parking);
         if(parking){
             try {
-                if(!unique_global(b.data,skip_to,true)){discard(b.owner-1);return;}
-            } catch(const std::bad_alloc&){discard(b.owner-1);return;}
+                if(!unique_global(b.data,skip_to,true)){discard(k);return;}
+            } catch(const std::bad_alloc&){discard(k);return;}
         }else pk.global_kv(b.data,skip_to,true);
         b.data.toks=toks;b.data.nprompt=skip_to;b.age=++tick;
         if(mode==1)restore_frame(b,true);
-        size_t used=b.data.blocks()*HostPool::BLK+b.data.toks.capacity()*sizeof(int);
-        for(int c=0;c<3;++c)used+=b.feat[c].capacity()+b.origin[c].capacity();
+        const size_t used=footprint6(b);
+        if(multi_prefix() && (used+slice+slack_bytes>b.charge || charged6(b.owner)>size_t(park_cap)*MiB || !headroom(0))){
+            discard(k);return;
+        }
         std::fprintf(stderr,"BND extra %zu bytes pool %zu\n",used,pk.pool.total);
         if(parking)std::fprintf(stderr,"PARK staged owner %d pos %d cost %zu\n",b.owner,skip_to,used);
-        if(used>entry_cap() || (parking && (used+slice+slack_bytes>entry_cap() || !headroom(0)))){discard(b.owner-1);std::fprintf(stderr,"BND skip size\n");return;}
-        std::fprintf(stderr,"BND resident %d saved owner %d\n",int(store[0].age>0)+int(store[1].age>0),b.owner);
+        if(used>entry_cap() || (parking && (used+slice+slack_bytes>entry_cap() || !headroom(0)))){discard(k);std::fprintf(stderr,"BND skip size\n");return;}
+        std::fprintf(stderr,"BND resident %d saved owner %d\n",int(std::count_if(store,store+slot_count,[](const Boundary& x){return x.age>0;})),b.owner);
         std::fprintf(stderr,"BND %s %d %d %d ms %.3f\n",mode==1?"roundtrip":"saved",orig,skip_to,full_len,(now_s()-t0)*1000);
     }

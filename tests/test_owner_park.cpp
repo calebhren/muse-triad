@@ -46,7 +46,8 @@ struct Drafter{
 struct Base{
  virtual void finish_request(bool)=0;
  virtual int resume_chunks(const int*,int,int,int)=0;
- virtual void select_owner(int,int)=0;
+ virtual void prefix6_hint(int) {}
+    virtual void select_owner(int,int)=0;
 };
 struct State:Base{
  Model M; Drafter d; Drafter* dr=&d; Parker pk{M,dr};

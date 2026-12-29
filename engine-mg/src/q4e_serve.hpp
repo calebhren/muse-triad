@@ -109,6 +109,7 @@ public:
     // the engine's own conversation (tokens(), the one GEN reads and decodes) free of the slots' (a decoding slot's moves out)
     virtual void batch_hold() {}
     // before a GEN reads ids: a free slot that holds the start of them may become the engine's own conversation (only the rest is read)
+    virtual void prefix6_hint(int) {}
     virtual void select_owner(int,int) {}
     virtual void finish_request(bool) {}
     virtual int resume_chunks(const int*,int,int p,int) {return p;}
@@ -211,6 +212,7 @@ struct Sampling {
 
 struct GenRequest {
     int admission = 0;
+    int prefix6 = 0; // Suggested save boundary only. Never authorizes reuse.
     int owner = 0; // trusted, process-local label from the private wrapper
     int slot = -1;   // BGEN's slot (GEN: -1)
     int max_new = 0;

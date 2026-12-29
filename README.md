@@ -6,6 +6,8 @@
 
 [Installation](SETUP.md) · [API and clients](SETUP.md#connect-a-client) · [Architecture](docs/ENGINEERING.md) · [Benchmarks](docs/BENCHMARKS.md) · [Releases](docs/RELEASES.md)
 
+An [experimental response-latency branch](docs/RC6.md) tests faster starts in OpenCode and Hermes. RC5 remains the recommended runtime.
+
 ## Quick start
 
 **[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)

@@ -4,6 +4,12 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
+## Experimental RC6 · Private validation
+
+[Design and opt-in controls](RC6.md)
+
+The experimental wrapper and worker retain up to three exact prompt checkpoints per identity within the RC5 memory limits. A local profile can prepare frequent prompts while the server is idle. RC5 remains the default and rollback target. This branch has no release package.
+
 ## Duet Quick RC5 · December 29, 2026
 
 [Release notes](../RC5.md) · [Generation](benchmarks/rc5.csv) · [Prompt timings](benchmarks/rc4-vs-rc5-prefill.csv) · [Quality](benchmarks/quality-rc5.csv)
