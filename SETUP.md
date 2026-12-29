@@ -2,40 +2,59 @@
 
 [Overview](README.md) · [Build on another machine](#build-on-another-machine) · [Connect a client](#connect-a-client) · [Troubleshooting](#troubleshooting)
 
-These steps start **Muse Glimmer 1.5 30B INT4** on Linux. The helper builds the engine and both llama.cpp backends, prepares Python dependencies, and starts an authenticated server on loopback. It installs nothing system-wide. It does not change drivers, clocks, power limits, firewall rules or boot settings.
+The Linux package includes the engine, tokenizer, vision helper and both llama.cpp backends. The installer creates a private Python environment and leaves system settings unchanged.
 
 ## Prerequisites
 
-| | Build host | Inference host |
-|:---|:---|:---|
-| System | Ubuntu 24.04 x86-64 and Python 3.12 | Same, with AVX2, BMI2, FMA and F16C |
-| RAM | At least **29 GiB available** at compile time | 16 GiB tested, with 4 GiB swap |
-| NVIDIA | CUDA Toolkit 12.9, no GPU required | Three PCIe Tesla P100s, 16 GiB each, Pascal-compatible R580 driver and CUDA 12.9 runtime libraries |
-| Storage | Allow several GB for sources, objects and wheels | 19.23 GB for the model files plus the runtime and Python environment |
+| Component | Tested setup |
+|:---|:---|
+| System | Ubuntu 24.04 x86-64 with Python 3.12, AVX2, BMI2, FMA and F16C |
+| Memory | 16 GiB of host RAM and 4 GiB swap |
+| GPUs | Three PCIe Tesla P100s, 16 GiB each |
+| NVIDIA | Pascal-compatible R580 driver, CUDA 12.9 runtime and cuBLAS under `/usr/local/cuda-12.9` |
+| Storage | 19.23 GB for model files plus space for the archive, runtime and Python environment. Allow at least 22 GB free. |
 
-One workstation can do both jobs. If the server has 16 GiB of RAM, [build on another machine](#build-on-another-machine). Use a Linux filesystem and paths without spaces. For WSL, use a directory under your Linux home.
+Use the [NVIDIA CUDA 12.9 packages](https://developer.nvidia.com/cuda-12-9-1-download-archive) for your distribution. Keep your existing compatible driver and power policy. Our reference machine uses 150 W per GPU. The prebuilt route requires no compiler.
 
-Install [CUDA Toolkit 12.9](https://developer.nvidia.com/cuda-12-9-1-download-archive) at `/usr/local/cuda-12.9`. Select the toolkit separately if a compatible driver is already installed. CUDA 13 dropped offline compilation for the P100. Keep the server's cooling and power policy in place. The reference setup uses 150 W per card.
-
-Run the following once on a machine that will build and serve. Only installation of system packages requires administrator privileges.
+On Ubuntu, install the remaining system packages once. Run all Triad commands as a regular user.
 
 ```bash
 sudo apt update
-sudo apt install git curl ca-certificates build-essential g++-13 cmake binutils procps python3.12 python3.12-venv
-git clone https://github.com/calebhren/muse-triad.git
-cd muse-triad
-./triad doctor
+sudo apt install ca-certificates curl python3.12 python3.12-venv libgomp1
 ```
+
+## Install the prebuilt runtime
+
+**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256) into the same directory. GitHub’s automatic source archives predate the installer. Verify the runtime before extracting it.
+
+```bash
+sha256sum -c muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256 &&
+tar -xzf muse-triad-rc3-linux-x86_64-sm60.tar.gz &&
+cd muse-triad-rc3 &&
+./triad install
+```
+
+**From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc3.sha256) before extracting it.
+
+Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC3 bundle. Run [the model download](#get-the-model) next.
+
+The helper stores data in `~/.local/share/muse-triad`. To use a different private directory, set `TRIAD_HOME` to an absolute path outside the checkout or extracted folder in **every** terminal. To prepare a server without internet access, complete the installation on a matching machine and [transfer the installed runtime](#build-on-another-machine).
 
 ## Build the runtime
 
+Skip this section if you installed the prebuilt release. **Only source builds require 29 GiB of available RAM** and the full CUDA Toolkit 12.9. A GPU is optional on the builder. CUDA 13 dropped offline compilation for Pascal. Use a Linux filesystem and paths without spaces. On WSL, build under your Linux home directory.
+
 ```bash
+sudo apt install git build-essential g++-13 cmake binutils procps
+git clone https://github.com/calebhren/muse-triad.git
+cd muse-triad
+./triad doctor
 ./triad build
 ```
 
 The first build fetches [llama.cpp at 7e99755](https://github.com/ggml-org/llama.cpp/tree/7e99755453eb8bde3054c969bc737ae8c5433268), compiles the CPU tokenizer and SM60 vision libraries, packages Python wheels and builds the optimized CUDA engine. Expect several minutes of compilation. Use `./triad build -j 2` to reduce parallelism. The installer can wait up to five minutes for system memory to become available again before starting the engine compiler.
 
-The helper writes to `~/.local/share/muse-triad`. To choose another private directory, set `TRIAD_HOME` to an absolute path outside the checkout in **every** terminal. The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC3 bundle.
+The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC3 bundle.
 
 ## Get the model
 
@@ -66,7 +85,7 @@ Run the following on the inference host. Check that the cards are idle and that 
 
 The first launch creates a Python environment offline from the bundle, prepares two separate client identities and starts the server in the foreground. The device order is fixed by PCI bus ID, with text on `0,2,1` and vision on `1,0,2`. The inventory check cannot establish PCIe peer access or cooling performance.
 
-Leave the terminal open. In a second terminal, enter the same checkout and run the following.
+Leave the terminal open. In a second terminal, enter the same directory and run the following.
 
 ```bash
 ./triad check
@@ -95,9 +114,9 @@ The listener is local to the inference host. For a remote client, use a private 
 
 ## Build on another machine
 
-Use matching Ubuntu 24.04 x86-64 hosts. The build PC needs CUDA Toolkit 12.9 and sufficient memory. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
+Use matching Ubuntu 24.04 x86-64 hosts. For a source build, the PC needs CUDA Toolkit 12.9 and sufficient memory. The prebuilt installer also works on a matching CPU-only host. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
 
-1. Complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc3` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
+1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc3` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
 2. On the server, install the serving tools and clone this repository. Use the same Git commit as the builder. For a fresh installation using default paths, run the following on the server.
 
 ```bash
@@ -116,12 +135,13 @@ scp -rp "$HOME/.local/share/muse-triad/rc3" user@server:.local/share/muse-triad/
 
 4. On the server, run `./triad prepare` to check the copied files and install the bundled Python packages without contacting a package index. Then [get the model](#get-the-model) and [start the server](#start-the-server).
 
-The tested RC3 bundle occupied about 194 MiB before installing the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
+The installed prebuilt RC3 directory occupies about 166 MiB before creating the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
 
 ## Troubleshooting
 
 | Symptom | What to do |
 |:---|:---|
+| Installer cannot retrieve a wheel | Check access to PyPI, Python 3.12 and the x86-64 platform. Retry `./triad install`. Keep hash verification enabled. |
 | Missing build tools | Run `./triad doctor`. Check the CUDA toolkit path and the Ubuntu package list above. |
 | Build stops or appears quiet | Read `~/.local/share/muse-triad/build.log`. Retry with `./triad build -j 2`. Existing dependency objects are reused. |
 | Not enough RAM | The compiler requires 29 GiB available to start and stops below 20 GiB. Use a separate builder. |
@@ -135,6 +155,6 @@ The tested RC3 bundle occupied about 194 MiB before installing the Python enviro
 
 ## Updates and rollback
 
-Keep the previous checkout and its complete private state directory until you have tested a new build. Use another `TRIAD_HOME` for a trial. Stop the new process before starting the old one. The original `rc3` tag predates this installer. Use the current checkout for the commands on this page.
+Keep the previous checkout and its complete private state directory until you have tested a new build. Use another `TRIAD_HOME` for a trial. Stop the new process before starting the old one. The original `rc3` source tag predates the installer. Use the named Linux runtime asset or the current Git checkout for these commands.
 
 [Component build instructions](docs/BUILD.md) · [Release history](docs/RELEASES.md) · [Test methodology](docs/BENCHMARKS.md)

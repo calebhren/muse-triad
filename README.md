@@ -2,27 +2,28 @@
 
 # Muse Triad
 
-**Run Muse Glimmer 1.5 30B INT4 on three NVIDIA Tesla P100s.** Muse Triad distributes text generation across all three cards and serves the model through a local OpenAI-compatible API. One configuration supports chat, reasoning, tool calls, images and silent video.
+**Muse Triad runs Muse Glimmer 1.5 30B INT4 on three Tesla P100s.** Its local OpenAI-compatible API supports chat, reasoning, tool calls, images and silent video.
 
 [Installation](SETUP.md) · [API and clients](SETUP.md#connect-a-client) · [Architecture](docs/ENGINEERING.md) · [Benchmarks](docs/BENCHMARKS.md) · [Releases](docs/RELEASES.md)
 
 ## Quick start
 
-The tested server uses **three 16 GiB PCIe P100s**, Ubuntu 24.04, NVIDIA R580 and CUDA 12.9. Building requires **29 GiB of available system RAM**. A 16 GiB inference server can run a [bundle built on a separate PC](SETUP.md#build-on-another-machine).
+**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
 
-Once the [prerequisites](SETUP.md#prerequisites) are installed, run these commands in a Linux terminal.
+We run RC3 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
+
+Run these commands in the [verified, extracted archive](SETUP.md#install-the-prebuilt-runtime) or a fresh clone of `main`. In a clone, the installer downloads the runtime for you. Neither route requires a compiler.
 
 ```bash
-git clone https://github.com/calebhren/muse-triad.git
-cd muse-triad
-./triad build
+./triad install
+./triad doctor --serve
 ./triad download
 ./triad serve
 ```
 
 The download retrieves **19.23 GB** of [model files from Meta](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) and verifies their checksums. Already have the three files? Skip the download and use `./triad serve /path/to/models`.
 
-Keep the server running. Open a second terminal in the checkout to verify authentication and send a first message.
+Keep the server running. Open a second terminal in the same directory to verify authentication and send a first message.
 
 ```bash
 ./triad check
@@ -33,7 +34,7 @@ The server listens on `http://127.0.0.1:8080/v1`. Two client keys are created lo
 
 ## What changes with three GPUs?
 
-In the original [Scream-P100 Muse engine](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg) we measured, two P100s generated text while the third handled vision. Muse Triad puts all three cards to work on each text request. This repository focuses exclusively on Glimmer 1.5 30B. [Upstream Scream-P100](https://github.com/Megla123/Scream-P100) covers other model families.
+The [original Muse engine](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg) kept one P100 for vision. During a text chat, that GPU sat idle. Triad splits each layer across all three cards.
 
 ![A sliding-window layer distributes 19,968 feed-forward channels evenly and assigns 12, 12 and 8 query heads to the three GPUs.](docs/assets/partition.svg)
 
@@ -50,7 +51,7 @@ In the original [Scream-P100 Muse engine](https://github.com/Megla123/Scream-P10
 
 ## Original Scream vs. Muse Triad
 
-The original configuration used two GPUs for text and 768K context. **Duet Quick RC3** uses three GPUs for text and 896K context. We kept the same host, weights, draft model, KV precision and 150 W setting per GPU.
+We compared the original 768K configuration with **Duet Quick RC3** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
 
 <!-- rates:start -->
 
@@ -86,6 +87,6 @@ The client must resend conversation history. Memory pressure can evict a saved p
 - [Compare Flow, Duet and Duet Quick](docs/RELEASES.md)
 - [Reproduce the published numbers](docs/BENCHMARKS.md#updating-the-results)
 
-Muse Triad is a fork of [Megla123/Scream-P100 at c97ef29](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a) with selected changes through [5d92a63](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50). The historical comparison applies to the archived revision. Upstream continues to evolve.
+Muse Triad is a fork of [Megla123/Scream-P100 at c97ef29](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a) with selected changes through [5d92a63](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50). For other model families, see [upstream Scream-P100](https://github.com/Megla123/Scream-P100).
 
 [MIT license](LICENSE) · [Attribution](NOTICE.md) · [Model license and usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/tree/main)

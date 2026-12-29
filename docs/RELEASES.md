@@ -14,7 +14,7 @@ Both identities restored 99,328 tokens in both launch orders. The first paired r
 
 On the December 26 template date, coding changed from 203.22 to 203.05 tok/s and casual chat from 110.54 to 110.32. Across the December 28 suite, all 44 integrity answers, 112 checks and 226 logit digests matched the RC2 reference. The single seeded postcard remained slower than the original dual-card configuration. See the [protocol](BENCHMARKS.md) for limitations.
 
-For rollback, keep a complete earlier runtime and launch profile. A smaller ceiling only changes the policy. The RC3 public distribution is source-only.
+For rollback, keep a complete earlier runtime and launch profile. A smaller ceiling only changes the policy. Use [the prebuilt runtime](../SETUP.md#install-the-prebuilt-runtime) or compile from source. The Linux asset was added after the original RC3 source tag. It preserves the 825 checked CUDA code sections. The archive omits credentials, model weights and NVIDIA libraries. The installer retrieves precompiled Python wheels separately.
 
 ## Duet Quick RC2 · December 28, 2026
 
