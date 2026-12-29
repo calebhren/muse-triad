@@ -60,6 +60,9 @@
 #undef TP_ARGS
     }
     std::atomic<unsigned> posted[TP_RANKS][2]{};
+    std::atomic<unsigned> pf_sent[TP_RANKS][2]{};
+    // Reduce each third on one rank, then distribute its FP32 sum.
+    // The two phases move four row sets across PCIe per reduction.
     void tp_reduce(Card& K,int s,int at,int n,const Mat& W,const __half* X,const float* pw,const float* wn,bool last=false) {
         const int c=K.c;
         const unsigned k=K.hj[s]++, slot=k%XSLOTS;
@@ -68,11 +71,45 @@
         gemm_q4k(W.d,W.rows,W.nb,X,n,K.part+row,N,st);
         CK(cudaEventRecord(K.hp[s],st));
         CK(cudaStreamWaitEvent(cp,K.hp[s],0));
-        for(int i=1;i<=2;i++){
-            int p=(c+i)%3;
-            Card& O=M.cards[p];
-            float* dst=lane_for(p,c) ? O.dinbox2 : O.dinbox;
-            CK(cudaMemcpyPeerAsync(dst+off,p,K.part+row,c,size_t(n)*N*4,cp));
+        const bool partitioned=n>=128;
+        if(partitioned) {
+            static_assert(XSLOTS>=2 && TP_RANKS==3);
+            const int bounds[4]={0,n/3,(2*n)/3,n};
+            for(int i=1;i<=2;i++) {
+                const int p=(c+i)%3;
+                const int cnt=bounds[p+1]-bounds[p];
+                if(!cnt)continue;
+                auto& O=M.cards[p];
+                float* dst=lane_for(p,c) ? O.dinbox2 : O.dinbox;
+                const size_t a=size_t(bounds[p])*N;
+                CK(cudaMemcpyPeerAsync(dst+off+a,p,K.part+row+a,c,size_t(cnt)*N*4,cp));
+            }
+            // evx[s] otherwise belongs to the inactive dual-card path. Reuse
+            // is safe because each rank must queue all three scatter waits
+            // before publishing its gather, and no rank can start k+1 until
+            // all three gathers have been published. Keep hx[s] double buffered.
+            CK(cudaEventRecord(K.evx[s],cp));
+            pf_sent[c][s].store(k+1,std::memory_order_release);
+            for(int p=0;p<3;p++) if(c!=p) {
+                while(pf_sent[p][s].load(std::memory_order_acquire)<k+1) std::this_thread::yield();
+                CK(cudaStreamWaitEvent(cp,M.cards[p].evx[s],0));
+            }
+            const int count=(bounds[c+1]-bounds[c])*N;
+            const size_t a=size_t(bounds[c])*N;
+            if(count) {
+                tp_pf_add<<<cdiv(count,256),256,0,cp>>>(K.part+row+a,K.dinbox+off+a,K.dinbox2+off+a,c,count);
+                for(int i=1;i<=2;i++){
+                    const int p=(c+i)%3;
+                    CK(cudaMemcpyPeerAsync(M.cards[p].dinbox+off+a,p,K.dinbox+off+a,c,size_t(count)*4,cp));
+                }
+            }
+        } else {
+            for(int i=1;i<=2;i++){
+                int p=(c+i)%3;
+                Card& O=M.cards[p];
+                float* dst=lane_for(p,c) ? O.dinbox2 : O.dinbox;
+                CK(cudaMemcpyPeerAsync(dst+off,p,K.part+row,c,size_t(n)*N*4,cp));
+            }
         }
         CK(cudaEventRecord(K.hx[s][slot],cp));
         CK(cudaStreamWaitEvent(st,K.hx[s][slot],0));
@@ -82,7 +119,8 @@
             while(posted[p][s].load(std::memory_order_acquire)<k+1) std::this_thread::yield();
             CK(cudaStreamWaitEvent(st,M.cards[p].hx[s][slot],0));
         }
-        tp_dma<<<n,1024,0,st>>>(K.part+row,K.dinbox+off,K.dinbox2+off,c,K.x+row,pw,wn,last?K.xa+row:nullptr,last?nullptr:K.xa16+row);
+        if(partitioned) tp_dma<true><<<n,1024,0,st>>>(nullptr,K.dinbox+off,nullptr,c,K.x+row,pw,wn,last?K.xa+row:nullptr,last?nullptr:K.xa16+row);
+        else tp_dma<false><<<n,1024,0,st>>>(K.part+row,K.dinbox+off,K.dinbox2+off,c,K.x+row,pw,wn,last?K.xa+row:nullptr,last?nullptr:K.xa16+row);
     }
     void tp_prefill(int c,int pos0,int T,int need) {
         CK(cudaSetDevice(c));

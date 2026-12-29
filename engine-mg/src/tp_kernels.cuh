@@ -71,6 +71,18 @@ __global__ void tp_silu(const float* __restrict__ gu, __half* __restrict__ h16, 
     const float g = gu[t * 2 * N + j], u = gu[t * 2 * N + N + j];
     h16[i] = __float2half(g / (1.f + expf(-g)) * u);
 }
+// Each rank owns one contiguous third of the prefill token rows. The first
+// inbox is both an input and the assembly buffer for the final f32 sum.
+// No new storage, half conversion or arithmetic reordering.
+__global__ void tp_pf_add(const float* __restrict__ local, float* __restrict__ a,
+                          const float* __restrict__ b, int rank, int count) {
+    const int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if (i<count) {
+        const float m=local[i], o=a[i], z=b[i];
+        a[i]=rank==0 ? (m+o)+z : rank==1 ? (o+m)+z : (o+z)+m;
+    }
+}
+template <bool summed=false>
 __global__ void __launch_bounds__(1024) tp_dma(const float* __restrict__ part, const float* __restrict__ other, const float* __restrict__ third, int c, float* __restrict__ x,
                                                    const float* __restrict__ pw, const float* __restrict__ wn, float* __restrict__ xa,
                                                    __half* __restrict__ xa16) {
@@ -83,9 +95,12 @@ __global__ void __launch_bounds__(1024) tp_dma(const float* __restrict__ part, c
         const int i = threadIdx.x + 1024 * j;
         s[j] = 0.f;
         if (i < N) {
-            const float o = other[row + i], m = part[row + i];
-            const float z=third[row+i];
-            s[j]=c==0 ? (m+o)+z : c==1 ? (o+m)+z : (o+z)+m;
+            if constexpr (summed) s[j]=other[row+i];
+            else {
+                const float o = other[row + i], m = part[row + i];
+                const float z=third[row+i];
+                s[j]=c==0 ? (m+o)+z : c==1 ? (o+m)+z : (o+z)+m;
+            }
             ss = fmaf(s[j], s[j], ss);
         }
     }
