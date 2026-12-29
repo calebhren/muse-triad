@@ -17,7 +17,11 @@ The question was whether a third PCIe P100 could earn its place in a text-servin
 | Short fixture | Two passes | Two passes, five measured coding pairs |
 | Long retrieval | 54,008 inputs, 20 cached repeats | Same |
 
-The host used a Core i7-5930K, about 15.5 GiB usable RAM, 4 GiB swap and stock NVIDIA drivers. The CUDA build targeted Pascal SM60. The power setting specifies a driver limit. Sampled board power could transiently exceed it. See [telemetry limitations](../PARKING_RESULTS.md).
+## Test system
+
+Both configurations ran on the same Core i7-5930K host with about 15.5 GiB of usable RAM, 4 GiB of swap and stock NVIDIA drivers. The CUDA build targeted Pascal SM60.
+
+The three PCIe P100s shared forced-air cooling. Each card had its own 150 W driver limit. Individual board power samples could briefly exceed that limit. See [telemetry limitations](../PARKING_RESULTS.md).
 
 ## Evidence and comparability
 
