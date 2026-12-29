@@ -96,6 +96,22 @@ The first command checks readiness, rejection of anonymous model requests and ac
 
 Press **Ctrl+C** in the server terminal to stop. Next time, run only `./triad serve` with the same model directory. The two keys persist. In-memory conversations and cached prefixes do not.
 
+### Experimental 1M context
+
+A current [source checkout](https://github.com/calebhren/muse-triad) can launch the prebuilt RC4 engine with a 1,048,576-token F16 cache. The original RC4 archive's CLI only supports 896K. To use 1M with an existing installation, run the launcher from a fresh checkout on the same host with the same `TRIAD_HOME`. No compilation is required.
+
+Stop the running instance first. Use the same model directory as before.
+
+```bash
+./triad serve --context 1m
+# With an existing model directory
+# ./triad serve /path/to/models --context 1m
+```
+
+The 1M check requires at least 16,200 MiB free on **each** GPU at startup. During [validation](docs/BENCHMARKS.md#context-capacity), estimated headroom fell to about 260 MiB on the busiest card. Other GPU allocations can exhaust that margin, fail a request or restart the worker. A restart clears both owners' in-memory checkpoints. Keep conversation history in the client.
+
+Set the client context to 1,048,576 only for this profile. Leave space for the reply. For the default, stop the process with **Ctrl+C**, run `./triad serve` and return the client to 917,504. Neither setting changes the RAM parking budget.
+
 ## Connect a client
 
 | Setting | Value |
@@ -104,7 +120,7 @@ Press **Ctrl+C** in the server terminal to stop. Next time, run only `./triad se
 | Base URL | `http://127.0.0.1:8080/v1` |
 | Model ID | `muse-glimmer-1.5` |
 | API key | Contents of the appropriate owner’s key file |
-| Allocated context | 917,504 tokens including the response |
+| Allocated context | 917,504 by default or 1,048,576 with `--context 1m`, including the response |
 
 The client files are `~/.local/share/muse-triad/keys/owner1.key` and `owner2.key` in the same folder. Give each person **only their own key** through a secure channel. Never paste a key into a command, ticket or repository. Keep the entire directory private. The server uses the first key and a digest for the second. The local check needs both client keys. If you restore a backup, restore the entire directory together.
 

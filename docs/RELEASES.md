@@ -10,7 +10,11 @@ Muse Triad is the project name. Flow, Duet and Duet Quick identify successive bu
 
 RC4 uses a spare verification opportunity to check a close alternate and processes pairs of queries and heads together in eligible eight-row windows. On the same three cards, the prime sieve improved from 203.12 to 209.22 tok/s in the direct engine test. Across 9,568 tokens the gain was 1.19%. Some individual prompts were slower. A separate attempt to overlap projection work with peer transfers dropped the pooled rate to 139.92 tok/s and was excluded.
 
-All 44 integrity responses matched RC3. Both video-order fixtures passed. On a separate [independent comparison](BENCHMARKS.md#independent-muse-check) with identical weights, llama.cpp completed one more question correctly within 4,096 tokens. The 896K allocation, weights, F16 cache and owner-specific memory policy carry over from RC3. The largest measured retrieval in the HTTP panel used 54,008 tokens. To roll back, stop RC4 and use the complete [RC3 runtime](https://github.com/calebhren/muse-triad/releases/tag/rc3) and its saved configuration. In-memory checkpoints do not survive a restart.
+All 44 integrity responses matched RC3. Both video-order fixtures passed. In a [51-question comparison](BENCHMARKS.md#independent-muse-check), RC4, original Scream and llama.cpp each scored 45. RC4 reached the output limit six times and each reference reached it five times. The 896K allocation, weights, F16 cache and owner-specific memory policy carry over from RC3. The largest measured retrieval in the HTTP panel used 54,008 tokens. To roll back, stop RC4 and use the complete [RC3 runtime](https://github.com/calebhren/muse-triad/releases/tag/rc3) and its saved configuration. In-memory checkpoints do not survive a restart.
+
+### Checkout option for RC4
+
+The [1M context launcher](../SETUP.md#experimental-1m-context) works with an existing verified RC4 installation. The original archive and the default 896K launcher remain unchanged. The [capacity check](BENCHMARKS.md#context-capacity) matched 44 regression messages and 77 additional response hashes, with little VRAM left for other GPU activity.
 
 ## Duet Quick RC3 · December 28, 2026
 

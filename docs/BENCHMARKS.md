@@ -125,17 +125,38 @@ The comparison uses earlier RC2 records. Both identities had a warm matching pre
 
 ## Independent Muse check
 
-The original Scream timing data can establish speed. To assess answer quality, we used a second runtime that shares neither the Triad engine nor DFlash. Both runners loaded the [official Meta Q4_K file](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf), verified by SHA-256. The reference used [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/8ea3a8cc) with layer splitting on the same three cards and F16 KV. It generated directly from the target. RC4 used its normal speculative path.
+On December 29, 2026, we ran 51 questions on each of three engines. All three loaded the same [official INT4 Q4_K weights](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf) with an F16 KV cache on the test host. We verified the model file by SHA-256. [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/8ea3a8cc) split layers across the three GPUs and decoded directly from the target. [Original Scream](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg) used two text GPUs at 768K. RC4 used three at 896K. Both used DFlash.
 
-On December 29, 2026, both engines received the same 26 prompts as identical token IDs. The independently rendered templates agreed after accounting for the beginning-of-text marker. Each question required one integer. We checked the visible answer against a programmatically calculated result. Each engine had 4,096 output tokens including reasoning, with `xhigh` effort and greedy decoding to remove sampling noise.
+| Questions | llama.cpp | Original Scream | RC4 |
+|:---|---:|---:|---:|
+| Reasoning and constraints | 13/14 | 13/14 | 13/14 |
+| Code tracing and algorithms | 12/12 | 11/12 | 11/12 |
+| GSM8K and MATH | 6/6 | 6/6 | 6/6 |
+| HumanEval and MBPP | 6/6 | 6/6 | 6/6 |
+| GPQA Main | 3/6 | 4/6 | 4/6 |
+| IFEval | 1/3 | 1/3 | 1/3 |
+| Supplied conversation history | 2/2 | 2/2 | 2/2 |
+| Table retrieval | 2/2 | 2/2 | 2/2 |
+| **Total** | **45/51** | **45/51** | **45/51** |
+| Of the six misses, how many hit the token limit? | 5 | 5 | 6 |
 
-| Test | llama.cpp | RC4 |
-|:---|---:|---:|
-| Reasoning and constraints | 13/14 | 13/14 |
-| Code tracing and algorithms | 12/12 | 11/12 |
-| Total | 25/26 | 24/26 |
+The [paired results](benchmarks/quality-rc4.csv) list each outcome, generated token count and stop reason. RC4 agreed on pass or fail with each reference on 49 of 51 questions. Against llama.cpp it lost one scheduling problem and gained GPQA 021. Against Scream it lost GPQA 159 and gained GPQA 008. Token limits include reasoning. An unfinished answer scores zero.
 
-Both engines ran out of tokens counting four-digit numbers. A scheduling problem accounted for the other difference. The reference answered correctly in 1,548 tokens. RC4 reached the limit without a visible answer. All completed answers were correct. At 12,288 tokens, greedy RC4 solved digit counting in 4,522 tokens but still failed to finish the scheduling problem.
+### How we scored the answers
+
+We used identical input token IDs and `xhigh` reasoning effort across engines. We sent the rendered IDs directly to llama.cpp after checking them with its tokenizer. This comparison isolates the runtimes from differences in chat templates. All first attempts count, with one point per question.
+
+- **26 greedy questions.** We compared each final integer with a programmatically calculated answer. The output budget was 4,096 tokens. The scores were 25, 24 and 24 in table order.
+- **25 sampled questions.** We used seed 42, temperature 1.0, top-p 0.95 and top-k 64. MATH and GPQA allowed 8,192 tokens. The other tasks allowed 4,096. The scores were 20, 21 and 21. The same seed can produce different samples across runtimes.
+- **Math and code.** We checked three GSM8K and three MATH answers by value, allowing equivalent notation. Three HumanEval and three MBPP solutions ran against their supplied Python tests in isolated WebAssembly environments. MBPP 474 includes tests in its prompt.
+- **Science and instructions.** GPQA required the keyed letter alone. IFEval used the official strict prompt-level checks on three prompts. It measures instruction compliance and leaves factual quality ungraded. All engines ran out of tokens on the same two prompts.
+- **History and retrieval.** Two scheduling prompts shared the same structure and supplied prior turns. Two synthetic lookups required the exact eight-digit value from prompts of 5,936 and 16,976 tokens. These probes do not measure full-window recall.
+
+A reviewer flagged potential ambiguity in GPQA Main rows 021, 159 and 193. We kept the original keys and added three independently reviewed items (008, 012 and 108) for every engine. Excluding the flagged rows yields **45/48, 43/48 and 44/48** respectively. These results cover small selections from each dataset. We did not compare with a higher-precision checkpoint.
+
+### Follow-up on the two greedy cutoffs
+
+All engines ran out of tokens counting four-digit numbers. Only llama.cpp completed the scheduling problem, answering correctly in 1,548 tokens. At 12,288 tokens, greedy RC4 solved digit counting in 4,522 tokens but still failed to finish scheduling.
 
 We repeated both questions with RC3 in its normal configuration and with RC4 running the target alone. Both exhausted the 4,096-token allowance on both problems. The complete messages from RC3 with drafting and RC4 without drafting matched each other. These two misses therefore predate RC4 and can occur without speculation.
 
@@ -155,7 +176,21 @@ Two separate llama.cpp builds (8ea3a8cc and 7e997554) produced identical score b
 
 Total variation is half the sum of the absolute probability differences across the vocabulary. Zero means identical distributions. The smaller differences point to arithmetic precision as an important factor. This probe does not run the whole model in FP32 or establish which continuation is best.
 
-These positions include shared template text. They do not sample an entire reasoning trace. A high top-choice agreement rate can coexist with different answers over thousands of generated tokens. This small, hand-designed suite cannot establish broad reasoning equivalence, performance on a software engineering benchmark or reliability at full context.
+These positions include shared template text. They do not sample an entire reasoning trace. A high top-choice agreement rate can coexist with different answers over thousands of generated tokens. This small comparison cannot establish broad reasoning equivalence, performance on a software engineering benchmark or reliability at full context.
+
+## Context capacity
+
+On December 29, 2026 we compared one RC4 launch at 1,048,576 positions with the archived 917,504-position RC4 run. Both used the December 28 template date, F16 KV, 1,024-token prefill chunks and the same three-GPU layout. The authenticated benchmark harness supplied the context argument directly. The checkout's [optional launcher](../SETUP.md#experimental-1m-context) has separate offline tests.
+
+| Allocation | GPU 0 peak MiB | GPU 1 peak MiB | GPU 2 peak MiB |
+|:---|---:|---:|---:|
+| 896K | 14,859 | 14,727 | 14,925 |
+| 1M | 16,011 | 15,815 | 16,013 |
+| Increase | 1,152 | 1,088 | 1,088 |
+
+All 44 regression messages and stop reasons matched. All 77 additional response hashes matched across the two runs, including repeated prompts. The suite covered seeded generation, tool use, an image, two reversed videos, cache rewind and retrieval from 54,008 tokens. The two owners recovered 8,192 and 14,336 tokens respectively on return. These are capacity and compatibility checks. Neither run filled the full context with user input.
+
+The estimated minimum margin was about 260 MiB after accounting for device-reserved memory. Temperature peaked at 57°C in both runs. The configured limit stayed at 150 W per GPU. The largest sampled board readings were 178.15 W at 896K and 178.96 W at 1M. Those peaks do not measure sustained draw. The performance and 51-question tables above use 896K for RC4.
 
 ## Integrity checks
 

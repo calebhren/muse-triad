@@ -2,7 +2,15 @@
 # Muse Glimmer 1.5 30B on three P100s. Requires the existing serving runtime and two external identities.
 set -euo pipefail
 umask 077
-here=$(cd -- "$(dirname -- "$0")" && pwd)
+context=917504
+# A current checkout can request the larger cache with the original RC4 bundle.
+if [[ $# == 2 && $1 == --context-1m && $2 == /* ]]; then
+    context=1048576
+    here=$2
+    shift 2
+else
+    here=$(cd -- "$(dirname -- "$0")" && pwd)
+fi
 cd "$here"
 sha256sum --check --strict SHA256SUMS >/dev/null
 if [[ ${1:-} == --verify && $# == 1 ]]; then
@@ -50,5 +58,5 @@ export LD_LIBRARY_PATH="$MG_RUNTIME/lib:/usr/local/cuda-12.9/lib64"
 unset MG_CURRENT_DATE MG_LOG_TOKS TTFT_AUDIT TTFT_TIMING_FILE MG_TOK_STATS
 exec "$SERVE_PYTHON" -I "$here/video_server.py" --host 127.0.0.1 --port "$LOOPBACK_PORT" \
  --engine "$here/flow-auto" --tok "$here/muse_tok" --model "$MODEL_DIR/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf" \
- --drafter "$MODEL_DIR/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf" --no-webui -c 917504 \
+ --drafter "$MODEL_DIR/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf" --no-webui -c "$context" \
  --mmproj "$MODEL_DIR/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf" --vis "$here/vis3" --vis-gpu --vis-max-tokens 512

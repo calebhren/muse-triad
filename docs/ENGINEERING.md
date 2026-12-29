@@ -29,6 +29,8 @@ A **rank** is a GPU's logical position in the engine. The tested text order was 
 3. **Combine the attention result.** Each rank produces a partial output. Kernels exchange the contributions over peer links. The tuned variants inspect several incoming packets before checking again, while retaining the required synchronization and addition order for that path.
 4. **Compute the feed-forward network.** The gate projection decides how strongly to pass each feature from the up projection. For one input vector, the hidden features are `SiLU(gate(x)) × up(x)`. Each card computes its third and applies the corresponding down projection. A second exchange combines the contributions. Only the large intermediate dimension splits exactly three ways.
 
+The optional [1M profile](../SETUP.md#experimental-1m-context) adds 131,072 positions. Each global bank stores 512 bytes per position. With 18, 17 and 17 banks that adds 1,152, 1,088 and 1,088 MiB, matching the [measured increase](BENCHMARKS.md#context-capacity). The sliding windows stay fixed.
+
 The 896K allocation needed additional VRAM. In the earlier matched Flow comparison, moving from 768K to 896K used an additional 1,152 / 1,088 / 1,088 MiB at readiness in physical GPU order. The same-date coding difference was only 0.19%. Capacity and the actual length of a request affect different parts of the cost.
 
 **Source** · [model loader and layer execution](../engine-mg/src/mg.cu) · [peer exchange](../engine-mg/src/tp_kernels.cuh) · [FFN kernels](../engine-mg/src/ffn.cuh)

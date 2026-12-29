@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="260" viewBox="0 0 1120 260" role="img" aria-labelledby="title desc">
+<title id="title">Muse Glimmer 1.5 answer quality on the same 51 questions</title>
+<desc id="desc">Each column is one question. All three engines scored 45 out of 51. RC4 reached six output limits. Each reference reached five and gave one incorrect answer.</desc>
+<rect width="1120" height="260" rx="18" fill="#0c192b"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">
+<text x="32" y="40" font-size="25" fill="#edf5ff">Answer quality</text>
+<circle cx="561" cy="33" r="5.5" fill="#52d5c1"/>
+<text x="578" y="39" font-size="16" fill="#edf5ff">Correct</text>
+<rect x="691" y="28" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<text x="713" y="39" font-size="16" fill="#edf5ff">Token limit</text>
+<path d="M867 28l10 10m0 -10l-10 10" stroke="#ff818e" stroke-linecap="round" stroke-width="3"/>
+<text x="889" y="39" font-size="16" fill="#edf5ff">Incorrect answer</text>
+<text x="204" y="82" font-size="16" fill="#afc4df">26 greedy</text>
+<text x="626" y="82" font-size="16" fill="#afc4df">25 sampled</text>
+<text x="1012" y="82" font-size="16" fill="#afc4df">Score</text>
+<path d="M32 94H1088M607 64V230" stroke="#344e6a"/>
+<text x="32" y="128" font-size="17" fill="#edf5ff">llama.cpp</text>
+<circle cx="211" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="226" cy="122" r="5.5" fill="#52d5c1"/>
+<rect x="236" y="117" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="256" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="271" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="286" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="301" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="316" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="331" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="346" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="361" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="376" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="391" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="406" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="421" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="436" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="451" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="466" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="481" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="496" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="511" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="526" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="541" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="556" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="571" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="586" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="633" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="648" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="663" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="678" cy="122" r="5.5" fill="#52d5c1"/>
+<rect x="688" y="117" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="708" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="723" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="738" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="753" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="768" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="783" cy="122" r="5.5" fill="#52d5c1"/>
+<path d="M793 117l10 10m0 -10l-10 10" stroke="#ff818e" stroke-linecap="round" stroke-width="3"/>
+<circle cx="813" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="828" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="843" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="858" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="873" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="888" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="903" cy="122" r="5.5" fill="#52d5c1"/>
+<rect x="913" y="117" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<rect x="928" y="117" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<rect x="943" y="117" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="963" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="978" cy="122" r="5.5" fill="#52d5c1"/>
+<circle cx="993" cy="122" r="5.5" fill="#52d5c1"/>
+<text x="1010" y="128" font-size="17" fill="#edf5ff">45/51</text>
+<text x="32" y="173" font-size="17" fill="#edf5ff">Original Scream</text>
+<circle cx="211" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="226" cy="167" r="5.5" fill="#52d5c1"/>
+<rect x="236" y="162" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="256" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="271" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="286" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="301" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="316" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="331" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="346" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="361" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="376" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="391" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="406" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="421" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="436" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="451" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="466" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="481" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="496" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="511" cy="167" r="5.5" fill="#52d5c1"/>
+<rect x="521" y="162" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="541" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="556" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="571" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="586" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="633" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="648" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="663" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="678" cy="167" r="5.5" fill="#52d5c1"/>
+<rect x="688" y="162" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="708" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="723" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="738" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="753" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="768" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="783" cy="167" r="5.5" fill="#52d5c1"/>
+<rect x="793" y="162" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="813" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="828" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="843" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="858" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="873" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="888" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="903" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="918" cy="167" r="5.5" fill="#52d5c1"/>
+<rect x="928" y="162" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="948" cy="167" r="5.5" fill="#52d5c1"/>
+<path d="M958 162l10 10m0 -10l-10 10" stroke="#ff818e" stroke-linecap="round" stroke-width="3"/>
+<circle cx="978" cy="167" r="5.5" fill="#52d5c1"/>
+<circle cx="993" cy="167" r="5.5" fill="#52d5c1"/>
+<text x="1010" y="173" font-size="17" fill="#edf5ff">45/51</text>
+<text x="32" y="218" font-size="17" fill="#edf5ff">Muse Triad RC4</text>
+<circle cx="211" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="226" cy="212" r="5.5" fill="#52d5c1"/>
+<rect x="236" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="256" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="271" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="286" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="301" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="316" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="331" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="346" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="361" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="376" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="391" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="406" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="421" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="436" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="451" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="466" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="481" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="496" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="511" cy="212" r="5.5" fill="#52d5c1"/>
+<rect x="521" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="541" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="556" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="571" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="586" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="633" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="648" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="663" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="678" cy="212" r="5.5" fill="#52d5c1"/>
+<rect x="688" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="708" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="723" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="738" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="753" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="768" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="783" cy="212" r="5.5" fill="#52d5c1"/>
+<rect x="793" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="813" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="828" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="843" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="858" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="873" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="888" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="903" cy="212" r="5.5" fill="#52d5c1"/>
+<rect x="913" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<rect x="928" y="207" width="10" height="10" rx="1" fill="none" stroke="#ffcb70" stroke-width="2"/>
+<circle cx="948" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="963" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="978" cy="212" r="5.5" fill="#52d5c1"/>
+<circle cx="993" cy="212" r="5.5" fill="#52d5c1"/>
+<text x="1010" y="218" font-size="17" fill="#edf5ff">45/51</text>
+</g>
+</svg>

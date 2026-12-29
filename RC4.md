@@ -2,6 +2,8 @@
 
 RC4 improves short-context generation for Muse Glimmer 1.5 30B on three 16 GiB Tesla P100 PCIe cards. It uses the same Q4_K target and DFlash draft, F16 KV cache and 917,504-token allocation as RC3.
 
+The [current checkout](https://github.com/calebhren/muse-triad/blob/main/SETUP.md#experimental-1m-context) also supports an experimental 1M allocation. The published 51-question comparison used 896K.
+
 ## Verification
 
 When the next draft token has a close alternative and a later guess is weak, the engine can spend that last verification row on the alternative. Muse scores both paths. Only the verified path advances the cache. At width eight, a specialized kernel handles pairs of queries and heads together for short, contiguous attention windows. Longer or wrapped windows use the existing path.

@@ -10,6 +10,7 @@ The unit tests use disposable files and a local HTTP fixture. They run without a
     python3 -IB tests/check_global_kv.py
     bash tests/test_owner_park.sh
     python3 -IB tools/render_benchmarks.py --check
+    python3 -IB tools/render_quality.py --check
 
 The standard build runs separate launch checks against the assembled application. For a serving test with real hardware, start the model, then run the [local smoke test](../SETUP.md#start-the-server).
 

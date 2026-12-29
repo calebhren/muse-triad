@@ -127,7 +127,7 @@ def compiler_ready():
         time.sleep(5)
 
 
-def host_checks(build_host):
+def host_checks(build_host, context="896k"):
     problems = []
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         problems.append("Use Linux x86-64. Ubuntu 24.04 is the tested platform.")
@@ -169,8 +169,10 @@ def host_checks(build_host):
             say(f"  {name}   {free}/{total} MiB free   power setting {power} W")
             if "P100" not in name or not total.isdigit() or int(total) < 15000:
                 raise Problem("The supplied launch profile requires three 16 GiB Tesla P100s.")
-            if not free.isdigit() or int(free) < 13500:
-                raise Problem("Insufficient free GPU memory for the 896K profile. Check nvidia-smi.")
+            required = 16200 if context == "1m" else 13500
+            if not free.isdigit() or int(free) < required:
+                raise Problem(f"The {context.upper()} profile needs at least {required} MiB free on each GPU. "
+                              "Check nvidia-smi.")
         say("Check cooling, power limits and PCIe peer access before serving. These settings are unchanged.")
     say("Build prerequisites found." if build_host else "Serving host inventory checked.")
 
@@ -362,9 +364,11 @@ def prepare():
     return python
 
 
-def serve(folder, port, handle):
+def serve(folder, port, handle, context="896k"):
     models(folder)
-    host_checks(False)
+    host_checks(False, context)
+    if context == "1m":
+        say("Experimental 1M context leaves little free VRAM. Restart without --context for 896K.")
     with socket.socket() as sock:
         try:
             sock.bind(("127.0.0.1", port))
@@ -383,6 +387,12 @@ def serve(folder, port, handle):
     handle.flush()
     os.set_inheritable(handle.fileno(), True)
     say(f"Starting {MODEL} at http://127.0.0.1:{port}/v1. In another terminal run ./triad check.")
+    if context == "1m":
+        # Keep the downloaded, checksummed RC4 application intact.
+        launcher = ROOT / "release/candidate.sh"
+        if not launcher.is_file():
+            raise Problem("Run this option from a current Muse Triad checkout.")
+        os.execve("/bin/bash", ["bash", str(launcher), "--context-1m", str(app)], env)
     os.execve(app / "candidate.sh", [str(app / "candidate.sh")], env)
 
 
@@ -453,6 +463,9 @@ def main():
         p = sub.add_parser(name, help=help_text)
         p.add_argument("folder", nargs="?", type=Path, default=HOME / "models",
                        help="directory for the three GGUF files")
+        if name == "serve":
+            p.add_argument("--context", choices=("896k", "1m"), default="896k",
+                           help="F16 KV capacity (default 896k, experimental 1m)")
     sub.add_parser("prepare", help="verify the bundle and install its wheels offline without a GPU")
     sub.add_parser("check", help="check the local API and both owners without generating")
     chat = sub.add_parser("chat", help="send one message to the local model")
@@ -481,7 +494,7 @@ def main():
             raise Problem("Choose a TRIAD_PORT between 1000 and 65535.")
         with lock("serve.lock") as handle:
             handle.truncate(0)
-            serve(args.folder.expanduser().resolve(), int(port), handle)
+            serve(args.folder.expanduser().resolve(), int(port), handle, args.context)
     elif args.command == "check":
         client()
     elif args.command == "chat":
