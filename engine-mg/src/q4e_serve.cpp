@@ -706,11 +706,14 @@ Finish generate(ServeEngine& e, int first, const GenRequest& r, const DraftHook&
         std::vector<int> d = drafts && room > 0 ? drafts(ctx, room) : std::vector<int>{};
         if ((int) d.size() > std::max(room, 0)) d.resize((size_t) std::max(room, 0));
         if ((int) e.tokens().size() + 1 + (int) d.size() > e.max_context()) return Finish::length;
-        const int n = 1 + (int) d.size();
+        int n = 1 + (int) d.size();
         win[0] = cur;
         std::copy(d.begin(), d.end(), win.begin() + 1);
         L.dr += L.lap();
-        if(!full && n==2 && room>=2 && e.verify_pair(win.data(),next.data()))d[0]=win[1];
+        if(!full && n>=2 && n<=7 && e.verify_pair(win.data(),next.data(),n,room)){
+            d.resize(n-1);
+            d[n-2]=win[n-1];
+        }
         else e.verify(win.data(), n, next.data());
         L.ver += L.lap();
         // a: the drafts accepted (each where the request's own pick equals it), nxt: the token after them

@@ -82,7 +82,7 @@ __global__ void __launch_bounds__(128) tp_qk_pair(float* __restrict__ qkvg, int 
         sv[t] = val;
         __syncthreads();
         const float theta_scale = powf(base, -2.0f / HD);
-        float theta = (float)(pos0 + int(blockIdx.y!=0));
+        float theta = (float)(pos0 + int(blockIdx.y)-int(blockIdx.y+1==gridDim.y));
         for (int i = 0; i < (t >> 1); ++i) theta *= theta_scale;
         const float cs = cosf(theta), sn = sinf(theta);
         const float x0 = sv[t & ~1], x1 = sv[t | 1];
@@ -128,11 +128,10 @@ __global__ void __launch_bounds__(WT) k_narrow(
     const int tid=threadIdx.x, lane=tid&31, warp=tid>>5;
     const int z=blockIdx.x, tb=z*WT, h0=H*int(blockIdx.y), t0=R*int(blockIdx.z);
     const int p=tb+tid, d=2*(tid&63), i0=(tid>>6)*64;
-    // Leaf 2 owns its own CTA. Read its physical row in place of the
-    // primary leaf at logical P+1. Never mix siblings in a shared K/V tile.
-    static_assert(!PAIR||R==2);
-    const bool alt=PAIR && t0==2;
-    const int last=alt?pos+1:pos+min(T,t0+R)-1;
+    // The final row has its own CTA. Both leaves see only their own KV.
+    static_assert(!PAIR||R<=2);
+    const bool alt=PAIR && t0==T-1;
+    const int last=alt?pos+T-2:pos+min(T,t0+R)-1;
     // A final tile may be empty for a whole stripe. Its APART slots still
     // get (-inf,0,0). K uses row 0 for inactive lanes, V is predicated.
     const size_t bank=h0>=split ? size_t(cap)*HD : 0;
@@ -153,7 +152,7 @@ __global__ void __launch_bounds__(WT) k_narrow(
         }
         qs[i]=make_uint4(v.y,v.z,v.w,v.x);
     }
-    const uint4* kr=(const uint4*)(K+(p<=last?p+int(alt && p==pos+1):0)*HD);
+    const uint4* kr=(const uint4*)(K+(p<=last?p+int(alt && p==last):0)*HD);
     uint4 kp[16];
 #pragma unroll
     for(int c=0;c<16;++c)kp[c]=__ldg(kr+c);
@@ -162,7 +161,7 @@ __global__ void __launch_bounds__(WT) k_narrow(
 #pragma unroll
         for(int i=0;i<64;++i) {
             int pp=tb+i0+i;
-            vp[i]=pp<=last?as_h2(__ldg((const unsigned*)(V+(pp+int(alt && pp==pos+1))*HD+d))):as_h2(0u);
+            vp[i]=pp<=last?as_h2(__ldg((const unsigned*)(V+(pp+int(alt && pp==last))*HD+d))):as_h2(0u);
         }
     }
     __syncthreads();
@@ -227,7 +226,7 @@ __global__ void __launch_bounds__(WT) k_narrow(
             const int ip=i0+32*u+i, pp=tb+ip;
             half2 v;
             if constexpr(PRE)v=vp[32*u+i];
-            else v=pp<=last?as_h2(__ldg((const unsigned*)(V+(pp+int(alt && pp==pos+1))*HD+d))):as_h2(0u);
+            else v=pp<=last?as_h2(__ldg((const unsigned*)(V+(pp+int(alt && pp==last))*HD+d))):as_h2(0u);
 #pragma unroll
             for(int j=0;j<B;++j)a[j]=__hfma2(weights[ip*B+j],v,a[j]);
         }
@@ -1074,6 +1073,7 @@ struct Engine {
             narrow[T]=saved;
         }
     }
+    bool short8=false;
     void tp_attn(Card& K, const Layer& L, int pos0, int T, int win, float scale) {
         for (int a = 0; a < T;) {
             const int G = tiles_of(pos0 + a, win);
@@ -1095,9 +1095,13 @@ struct Engine {
             const int nm=(T>=1 && T<=7 && T==n && first>=0 && last<L.cap &&
                           G==1 && zb==0 && S<=9 && (win<=0 || last<win) &&
                           L.qh%4==0 && L.split%4==0)?narrow[T]:0;
-            if(pair_on){
-                if(nm!=10 || n!=3)throw std::runtime_error("bad pair geometry");
-                k_narrow<2,2,false,true><<<dim3(S,L.qh/2,2),WT,0,K.st>>>(q,L.qkvg.rows,n,L.K,L.V,L.cap,first,S,scale,part,L.split);
+            if(short8 && T==8 && n==8 && first>=0 && last<L.cap && G==1 && zb==0 &&
+               S<=9 && (win<=0 || last<win) && L.qh%4==0 && L.split%4==0 && !pair_on){
+                k_narrow<2,2,false><<<dim3(S,L.qh/2,4),WT,0,K.st>>>(q,L.qkvg.rows,n,L.K,L.V,L.cap,first,S,scale,part,L.split);
+            }else if(pair_on){
+                if(nm<2 || n!=T || n<3 || n>7)throw std::runtime_error("bad pair geometry");
+                if(!(n&1))k_narrow<1,2,false,true><<<dim3(S,L.qh/2,n),WT,0,K.st>>>(q,L.qkvg.rows,n,L.K,L.V,L.cap,first,S,scale,part,L.split);
+                else k_narrow<2,2,false,true><<<dim3(S,L.qh/2,(n+1)/2),WT,0,K.st>>>(q,L.qkvg.rows,n,L.K,L.V,L.cap,first,S,scale,part,L.split);
             }else if(nm>=2) {
                 switch(nm) {
                     case 2: k_narrow<1,1,false><<<dim3(S,L.qh/1,(n+0)/1),WT,0,K.st>>>(q,L.qkvg.rows,n,L.K,L.V,L.cap,first,S,scale,part,L.split); break;
@@ -1756,17 +1760,38 @@ struct MgServe : q4e::ServeEngine {
     int row0 = 0;   // the logits row of the prompt's last token (a read through windows)
     int short_read = env("MG_SHORT") ? std::atoi(env("MG_SHORT")) : 2 * WMAX;
     std::vector<int> wtok;   // the last verify's window, nothing kept until commit
-    bool verify_pair(int* win,int* next) override {
-        int pos=int(toks.size());
-        if(!dr||!dr->pair||dr->pos_at!=pos||dr->first_pick!=win[1]||
-           dr->alternate<0||dr->gap>.5f||dr->pend||dr->inj||is_eos(win[1])||is_eos(dr->alternate)||
-           pos+3>M.ctx||pos+3>M.swa_window||pos+3>WT*9||M.compact||E.narrow[3]!=10||
-           (pos+2)%WT==0||Engine::tiles_of(pos+2,M.swa_window)!=1)return false;
-        int tri[3]={win[0],win[1],dr->alternate},nx[3];
+    bool verify_pair(int* win,int* next,int& offered,int room) override {
+        const int pos=int(toks.size());
+        if(!dr||!dr->pair||dr->pos_at!=pos||dr->pend||dr->inj||M.compact||
+           offered<2||offered>7||pos+offered>WT*9)return false;
+        const int v=dr->variant;
+        int n=offered;
+        const bool trim=v && n>=3 && int(dr->lastq.size())>=n-1 &&
+             dr->sibling19[n-3]>=0 && dr->delta19[n-3]<=.65f &&
+             dr->lastq[n-2]<(v==4?.88f:.65f);
+        if(trim)--n;
+        if(n>6 || n>room || (v==2 && !trim && n>2) || (v==3 && !trim && n>3))return false;
+        const int e=n-2;
+        if(n!=2 && (!v||dr->sibling19[e]<0||dr->proposed19[e]!=win[n-1]))return false;
+        if(n==2 && dr->first_pick!=win[1])return false;
+        const int alt=n==2?dr->alternate:dr->sibling19[e];
+        const float gap=n==2?dr->gap:dr->delta19[e];
+        const float limit=n==2?.5f:(!trim&&v==5?.3f:.65f);
+        if(alt<0||alt>=VOCAB||gap>limit||!std::isfinite(gap)||is_eos(alt)||
+           pos+n+1>M.ctx||pos+n+1>M.swa_window||pos+n+1>WT*9||
+           E.narrow[n+1]<2||(pos+n)%WT==0||Engine::tiles_of(pos+n,M.swa_window)!=1)return false;
+        for(int j=1;j<n;j++)if(is_eos(win[j]))return false;
+        // Only a verified alternate replaces the budget of a weak trailing row.
+        offered=n;
+        if(trim)dr->last_nd=n-1;
+        int tri[WMAX],nx[WMAX];
+        std::copy_n(win,n,tri); tri[n]=alt;
         E.pair_on=true;
-        verify(tri,3,nx);
+        verify(tri,n+1,nx);
         E.pair_on=false;
-        const bool rescue=nx[0]==tri[2];
+        bool live=true;
+        for(int j=1;j<n-1;j++)live=live && nx[j-1]==tri[j];
+        const bool rescue=live && nx[n-2]==alt;
         if(rescue){
             all3([&](int c){
                 Card& K=M.cards[c];
@@ -1775,12 +1800,13 @@ struct MgServe : q4e::ServeEngine {
                     auto& L=K.L[l];b.key[l]=L.K;b.value[l]=L.V;
                     b.cap[l]=L.cap;b.nk[l]=L.nk;
                 }
-                accept_sibling<<<NL+cdiv(D2FC,256),256,0,K.st>>>(b,pos,K.wfeat+size_t(E.wfrow)*D2FC);
+                accept_sibling<<<NL+cdiv(D2FC,256),256,0,K.st>>>(b,pos+n-2,K.wfeat+size_t(E.wfrow+n-2)*D2FC);
                 CK(cudaStreamSynchronize(K.st));
             });
         }
-        if(env("MG_PAIR_CHECK")){
-            std::vector<float> saved[3],check;
+        if(env("MG_TRACE19"))std::fprintf(stderr,"LEAF %d %d %d %d %.4f\n",v,n,int(live),int(rescue),gap);
+        if(env("MG_TREE_CHECK")){
+            std::vector<float> saved[WMAX],check;
             auto readrow=[&](int i,std::vector<float>& dst){
                 dst.resize(VOCAB);
                 for(int c=0;c<VR;c++){
@@ -1788,22 +1814,23 @@ struct MgServe : q4e::ServeEngine {
                     CK(cudaMemcpy(dst.data()+vbase(c),M.cards[c].logits+size_t(i)*vrows(c),size_t(vrows(c))*4,cudaMemcpyDeviceToHost));
                 }
             };
-            for(int i=0;i<3;i++)readrow(i,saved[i]);
-            // Leave the accepted branch in the linear cache when checking.
+            for(int i=0;i<=n;i++)readrow(i,saved[i]);
             for(int j=0;j<2;j++){
-                int leaf=1+int(rescue==(j==1)),seq[2]={tri[0],tri[leaf]},test[2];
-                E.runw(seq,2,pos,test);
-                for(int t=0;t<2;t++){
-                    int idx=t?leaf:0;
+                int leaf=n-1+int(rescue==(j==1)),seq[WMAX],test[WMAX];
+                std::copy_n(win,n,seq);seq[n-1]=tri[leaf];
+                E.runw(seq,n,pos,test);
+                for(int t=0;t<n;t++){
+                    int idx=t==n-1?leaf:t;
                     readrow(t,check);
                     if(test[t]!=nx[idx] || std::memcmp(saved[idx].data(),check.data(),VOCAB*4))
-                        throw std::runtime_error("pair logits differ");
+                        throw std::runtime_error("branch logits differ at width "+std::to_string(n)+" row "+std::to_string(t));
                 }
             }
-            std::fprintf(stderr,"pair_exact %d %d\n",pos,int(rescue));
+            std::fprintf(stderr,"tree_exact %d %d %d\n",pos,n,int(rescue));
         }
-        next[0]=nx[0];next[1]=nx[1+rescue];win[1]=tri[1+rescue];
-        wtok.assign(win,win+2);
+        std::copy_n(nx,n,next);
+        next[n-1]=nx[n-1+rescue]; win[n-1]=tri[n-1+rescue];
+        wtok.assign(win,win+n);
         return true;
     }
     void verify(const int* win, int n, int* next) override {
@@ -1814,7 +1841,33 @@ struct MgServe : q4e::ServeEngine {
         if (g_il) {
             const double t0 = now_s();
             if (dr) dr->before((int) toks.size(), n);
-            E.runw(win, n, (int) toks.size(), next);
+            const int pos=int(toks.size());
+            const bool use=n==8 && pos+n<=1152 && !env("MG_NO_SHORT8");
+            const bool check=use && env("MG_TREE_CHECK");
+            std::vector<float> expected[VR],actual;
+            int ids[WMAX];
+            auto read=[&](int c,std::vector<float>& v){
+                v.resize(size_t(n)*vrows(c));
+                CK(cudaSetDevice(c));
+                CK(cudaMemcpy(v.data(),M.cards[c].logits,v.size()*sizeof(float),cudaMemcpyDeviceToHost));
+            };
+            if(check){
+                E.runw(win,n,pos,ids);
+                for(int c=0;c<VR;c++)read(c,expected[c]);
+            }
+            E.short8=use;
+            E.runw(win,n,pos,next);
+            E.short8=false;
+            if(check){
+                if(std::memcmp(next,ids,n*sizeof(int)))throw std::runtime_error("different short8 argmax");
+                for(int c=0;c<VR;c++){
+                    read(c,actual);
+                    if(std::memcmp(actual.data(),expected[c].data(),actual.size()*sizeof(float)))
+                        throw std::runtime_error("different short8 logits");
+                    for(float v:actual)if(!std::isfinite(v))throw std::runtime_error("nonfinite short8 logits");
+                }
+                std::fprintf(stderr,"short8_exact %d %d %d\n",pos,n,VOCAB);
+            }
             if (dr) dr->window_time(n, now_s() - t0), dr->after();
             if (dr && dr->shadow && dr->pos_at==(int)toks.size() && n>=2 && n<8 &&
                 dr->allowed>=n && dr->alternate>=0 && dr->first_pick==win[1]){

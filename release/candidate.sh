@@ -6,7 +6,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$here"
 sha256sum --check --strict SHA256SUMS >/dev/null
 if [[ ${1:-} == --verify && $# == 1 ]]; then
-    echo "Duet Quick RC3 payload verified"
+    echo "Duet Quick RC4 payload verified"
     exit 0
 fi
 [[ $# == 0 ]]

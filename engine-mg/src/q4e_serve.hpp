@@ -63,7 +63,7 @@ public:
     // a window at the end of the conversation: win[0] (the token last produced, not read yet) and n - 1 drafts after it;
     // next[i] = the greedy token after win[0 .. i]. Nothing is kept until commit()
     virtual void verify(const int* win, int n, int* next) = 0;
-    virtual bool verify_pair(int*,int*) { return false; }
+    virtual bool verify_pair(int*,int*,int&,int) { return false; }
     // keep win[0 .. a] of the last verify (its first a drafts accepted): tokens() grows by a + 1, the recurrent states as
     // after win[a], the K/V rows past it dropped
     virtual void commit(int a) = 0;

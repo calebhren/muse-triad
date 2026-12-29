@@ -241,7 +241,17 @@ struct Drafter {
     Plan plan={0,0,1,1,1,0};
     int smart_trial=0;
     int flow_index=0;
+    unsigned index19=0;
+    int variant=0, sibling19[WMAX]={}, proposed19[WMAX]={};
+    float delta19[WMAX]={};
     void new_reply(int length) {
+        const char* opts=env("MG_EXPERIMENT19");
+        variant=0;
+        if(opts&&*opts){
+            variant=opts[index19++%std::strlen(opts)]-'0';
+            if(variant<0||variant>9)throw std::runtime_error("invalid trial");
+            std::fprintf(stderr,"POLICY19 %d %d\n",variant,length);
+        }
         if(const char* choices=env("FLOW_SCHEDULE");choices && *choices){
             flow_mask=choices[flow_index++%strlen(choices)]-'0';
             if(flow_mask<0||flow_mask>7)throw std::runtime_error("bad schedule");
@@ -286,6 +296,7 @@ struct Drafter {
             plan.conf=param("MG_CONF",plan.conf,.5,2);
             plan.rows=(int)param("MG_ROWS",plan.rows,0,3);
         }
+        if(mode!=5)variant=0;
         recent=0;steps=0;
         if(mode)R=plan.rows==3?8:4;
         off = 0, hold = off_hold, f_exp = f_got = 0;
@@ -825,6 +836,7 @@ struct Drafter {
     // up to k drafts after the anchor (the pending token at P)
     int draft(int anchor, int P, int k, int* out, const std::vector<int>& hist = {}) {
         if(!env("FLOW_TEST"))flow_d=(flow_mask&1)?(R==4?choose4:R==8?choose8:0):0;
+        if(variant)std::fill_n(sibling19,WMAX,-1);
         if(shadow||pair){alternate=-1;first_pick=-1;pos_at=P;allowed=k;}
         if (k <= 0 || P + R > M.ctx || inj_hi + pend != P || (off > 0 && !all)) return 0;
         const double t0 = now_s();
@@ -909,10 +921,13 @@ struct Drafter {
                     s[j]+=plan.bias*std::min(1.f,(matched+e-2)*.25f);
                 if (s[j] > s[best]) best = j;
             }
-            if((shadow||pair) && e==0){
+            if((shadow||pair) && (e==0 || variant)){
                 int second=-1;
                 for(int j=0;j<D2K;++j)if(id[j]!=id[best] && (second<0||s[j]>s[second]))second=j;
-                if(second>=0){first_pick=id[best];alternate=id[second];gap=s[best]-s[second];}
+                if(second>=0){
+                    if(!e){first_pick=id[best];alternate=id[second];gap=s[best]-s[second];}
+                    if(variant){sibling19[e]=id[second];proposed19[e]=id[best];delta19[e]=s[best]-s[second];}
+                }
             }
             float tot = 0.f;
             for (int j = 0; j < D2K; ++j) tot += expf(s[j] - s[best]);
@@ -935,6 +950,7 @@ struct Drafter {
                 if (v > best) best = v, bn = i + 1;
             }
             nd = bn;
+
         }
         last_d = (now_s() - t0) * 1e3, last_nd = nd;
         t_draft += now_s() - t0;
