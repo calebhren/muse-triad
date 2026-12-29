@@ -87,6 +87,10 @@ The client must resend conversation history. Memory pressure can evict a saved p
 - [Compare Flow, Duet and Duet Quick](docs/RELEASES.md)
 - [Reproduce the published numbers](docs/BENCHMARKS.md#updating-the-results)
 
+## Credits
+
+[@calebhren](https://github.com/calebhren) led the three-GPU port and benchmarking. [@BradBelt444](https://github.com/BradBelt444) hosted the [test system](docs/BENCHMARKS.md#test-system) and helped validate shared use.
+
 Muse Triad is a fork of [Megla123/Scream-P100 at c97ef29](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a) with selected changes through [5d92a63](https://github.com/Megla123/Scream-P100/tree/5d92a63336242bdd98d2914f59cfeef54f727c50). For other model families, see [upstream Scream-P100](https://github.com/Megla123/Scream-P100).
 
 [MIT license](LICENSE) · [Attribution](NOTICE.md) · [Model license and usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/tree/main)
