@@ -4,6 +4,14 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
+## Duet Quick RC4 · December 29, 2026
+
+[Release notes](../RC4.md) · [HTTP timings](benchmarks/rc4.csv) · [RC3 comparison](BENCHMARKS.md#direct-comparison-with-rc3)
+
+RC4 uses a spare verification opportunity to check a close alternate and processes pairs of queries and heads together in eligible eight-row windows. On the same three cards, the prime sieve improved from 203.12 to 209.22 tok/s in the direct engine test. Across 9,568 tokens the gain was 1.19%. Some individual prompts were slower. A separate attempt to overlap projection work with peer transfers dropped the pooled rate to 139.92 tok/s and was excluded.
+
+All 44 integrity responses matched RC3. Both video-order fixtures passed. On a separate [independent comparison](BENCHMARKS.md#independent-muse-check) with identical weights, llama.cpp completed one more question correctly within 4,096 tokens. The 896K allocation, weights, F16 cache and owner-specific memory policy carry over from RC3. The largest measured retrieval in the HTTP panel used 54,008 tokens. To roll back, stop RC4 and use the complete [RC3 runtime](https://github.com/calebhren/muse-triad/releases/tag/rc3) and its saved configuration. In-memory checkpoints do not survive a restart.
+
 ## Duet Quick RC3 · December 28, 2026
 
 [Release notes](../RC3.md) · [Throughput](benchmarks/rc3.csv) · [Paired returns](benchmarks/returns.csv)

@@ -31,6 +31,8 @@ ROWS = {
     "long_cached": "54K cached answer",
 }
 PLOT = {
+    "prime": "Coding · 149",
+    "prime_cached": "Coding · 335",
     "dialogue": "Dialogue",
     "casual": "Casual advice",
     "explanation": "Explanation",
@@ -93,10 +95,10 @@ def chart(info, results):
     ceiling = 40 * math.ceil(max(max(results[k][:2]) for k in PLOT) / 40)
     w = 602 / ceiling
     names = ", ".join(f"{name} {results[k][2]:+.1f}%" for k, name in PLOT.items())
-    a = ['<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="522" viewBox="0 0 1120 522" role="img" aria-labelledby="title desc">',
+    a = ['<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">',
          '<title id="title">Muse Triad generation speed on PCIe P100s</title>',
          f'<desc id="desc">Changes in tokens per second. {names}. Detailed results below.</desc>',
-         '<rect width="1120" height="522" rx="18" fill="#0c192b"/>',
+         '<rect width="1120" height="660" rx="18" fill="#0c192b"/>',
          '<g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">',
          '<text x="36" y="48" font-size="26" font-weight="bold">Generation speed</text>',
          '<text x="38" y="78" font-size="18" fill="#b5cadb">Tokens per second · higher is faster</text>',
@@ -106,7 +108,7 @@ def chart(info, results):
          f'<text x="841" y="52" font-size="19">Muse Triad {label} · 3 GPUs</text>']
     for tick in range(0, 5):
         x = 236 + 602*tick/4
-        a.append(f'<path d="M{x} 111V451" stroke="#293e54"/>')
+        a.append(f'<path d="M{x} 111V589" stroke="#293e54"/>')
         a.append(f'<text x="{x}" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">{ceiling*tick/4:g}</text>')
     for i, (k, name) in enumerate(PLOT.items()):
         old, new, gain, *_ = results[k]
@@ -118,8 +120,8 @@ def chart(info, results):
             a.append(f'<rect x="236" y="{y+dy}" width="{width:.2f}" height="15" rx="3" fill="{fill}"/>')
             a.append(f'<text x="{247+width:.2f}" y="{y+dy+14}" font-size="18">{amount:.1f}</text>')
         a.append(f'<text x="1078" y="{y+8}" font-size="24" text-anchor="end" font-weight="bold" fill="{color}">{gain:+.1f}%</text>')
-    a += ['<path d="M36 465H1084" stroke="#334960"/>',
-          '<text x="36" y="499" font-size="17" fill="#bfd2e2">Repeated workloads with equal sample counts on both configurations.</text>',
+    a += ['<path d="M36 603H1084" stroke="#334960"/>',
+          '<text x="36" y="637" font-size="17" fill="#bfd2e2">Coding labels show cached tokens out of 336. Both engines ran each workload equally often.</text>',
           '</g></svg>']
     svg = "\n".join(a) + "\n"
     ET.fromstring(svg)

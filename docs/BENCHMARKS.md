@@ -1,43 +1,77 @@
 # Muse Triad benchmark protocol
 
-[Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc3.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
+[Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc4.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
 
 ## How to read the comparison
 
 The question was whether a third PCIe P100 could earn its place in a text-serving machine. We compared the original two-card text configuration against the complete three-card engine on the same host. This measures the effect of the hardware layout, kernels, planner and serving changes together. It cannot isolate the contribution of the third card alone. For smaller controlled experiments, see [engineering notes](ENGINEERING.md#which-changes-earned-their-place).
 
-| Setting | Original Scream | Muse Triad · Duet Quick RC3 |
+| Setting | Original Scream | Muse Triad · Duet Quick RC4 |
 |:---|:---|:---|
 | Physical hardware | 3 × 16 GiB Tesla P100 PCIe | Same |
 | Text / vision | 2 text cards, 1 vision card | 3 text cards, split vision |
 | Power setting | 150 W per GPU | Same |
 | Target / draft / KV | Glimmer 1.5 30B Q4_K / DFlash Q4_K / F16 | Same |
 | Context capacity | 786,432 | 917,504 |
-| Benchmark date in template | December 23, 2026 | December 28, 2026 |
-| Short fixture | Two passes | Two passes, five measured coding pairs |
+| Benchmark date in template | December 23, 2026 | December 23, 2026 |
+| Short fixture | Two passes | Two passes |
 | Long retrieval | 54,008 inputs, 20 cached repeats | Same |
 
 ## Test system
 
 Both configurations ran on the same Core i7-5930K host with about 15.5 GiB of usable RAM, 4 GiB of swap and stock NVIDIA drivers. The CUDA build targeted Pascal SM60.
 
-The three PCIe P100s shared forced-air cooling. Each card had its own 150 W driver limit. Individual board power samples could briefly exceed that limit. See [telemetry limitations](../PARKING_RESULTS.md).
+The three PCIe P100s shared forced-air cooling. Each card had its own 150 W driver limit. In the RC4 HTTP run, the three cards peaked at 14,857 / 14,669 / 14,923 MiB of VRAM and 40 / 51 / 44 °C in physical GPU order. The 150 W setting regulates power over time. The highest individual reading in that run was 164.85 W. The separate integrity and two-owner run reached 178.15 W and a peak temperature of 57 °C. See [telemetry limitations](../PARKING_RESULTS.md).
 
 ## Evidence and comparability
 
 **Original.** We used the historical short and long archives named `og23short` and `og23long`. The second archive's coding warmup does not count as a timed short run. The short panel provides the 336-token prime sieve, dialogue, casual advice, explanation, reasoning and sampled postcard. The long panel provides the ring retrieval, rewind, short answer, image and 54K tasks.
 
-**RC3.** The December 28 RC3 run used a 3 GiB per-owner ceiling and one suite for short and long tasks. We compared input and token hashes, prompt and generated lengths, cache counts, finish reason and output hashes to the corresponding archived RC2 cases. The two coding conditions each have five runs. [Current data](benchmarks/rc3.csv) · [RC2 data](benchmarks/rc2.csv)
+**RC4.** On December 29, 2026 we replayed the original requests through the authenticated HTTP server with the December 23 template date. Both sides have 38 measurements including the sampled postcard. The two coding conditions share the same 336-token prompt. The first reuses 149 tokens and the second reuses 335. Each generated 512 tokens per run. The front page shows only equal counts with at least two observations on each side.
 
-**RC2 archive.** The short 512-token cases came from `SuppPark` with a 1 GiB ceiling per owner. The postcard and remaining cases came from `QualPark` with an 800 MiB ceiling. Both ran the RC2 engine. The latter run omitted two explanation requests. The separate short panel covered them. Warmups and cache-reset calls are excluded from both datasets. The original runs had fewer warmups.
+All 38 request hashes and cache splits matched. Only 5 of the 38 output hashes matched original Scream. That corresponds to 4 of 11 distinct requests. The initial 54K query and its 20 cached repeats account for 21 of the 33 differences. Both engines retrieved the correct marker. Hashes include reasoning and do not grade answer quality. The two GPU layouts can choose different tokens at a near tie. For example, the original 54K answer contained 77 tokens and RC4 emitted 74. Repeating the cached request 20 times measures timing variation for one question. It does not add 20 distinct retrieval problems.
 
-Requests went through a local authenticated HTTP wrapper. Each measured row passed the workload's output and cache checks. Before export we compared request hashes and total input counts against the original. A request hash covers the caller's request. The server injects a date when formatting the model input. As a result, the model can see different rendered tokens even with the same request hash. The [December 23 comparison](#historical-results) in the archive below preserves the earlier Flow comparison with a matched template date. It uses five chat tasks, including a first turn and follow-up that the RC3 panel omitted.
+The timing harness checked required markers and lengths. It did not execute generated programs or grade open-ended prose. Several requests hit their generation limit, and the 13-token test had no visible answer on either engine. Treat these as speed measurements.
 
-No prompts, model outputs, authentication data or account identifiers are in the timing CSV. It reproduces the arithmetic and graphics. Replaying the exact model requests requires the original private fixtures.
+### Single observations
+
+Each row below has one request per engine. The 54K prompt and answer rows time two stages of the same request. These measurements are descriptive and excluded from the front page.
+
+| Workload in tokens/s | Original Scream | RC4 | Change |
+|:---|---:|---:|---:|
+| Seeded postcard | 96.69 | 101.90 | +5.39% |
+| Ring buffer lookup | 125.93 | 166.96 | +32.57% |
+| Cache rewind | 158.67 | 198.98 | +25.41% |
+| 13-token answer | 146.73 | 194.03 | +32.24% |
+| Image answer, generation only | 117.79 | 180.89 | +53.57% |
+| 54K prompt processing | 427.18 | 539.46 | +26.28% |
+| 54K answer | 91.16 | 128.79 | +41.28% |
+
+### Direct comparison with RC3
+
+On the [December 28 template](benchmarks/rc3-vs-rc4.csv), we compared the December 29 RC4 HTTP run with archived RC3 on the same three cards. Five runs per build with 149 cached tokens averaged 193.28 and 196.20 tok/s respectively (+1.51%). Dialogue moved from 119.82 to 118.78 tok/s (−0.87%). These are separate visits to the server. The template date and benchmark protocol both matter when comparing coding results.
+
+The December 29 engine-only test kept the three-card layout, target, draft, sampler and 896K allocation fixed. It ran two launches of each engine in reverse order around a separate experiment. The 31 requests per launch included warmups and cache controls. Only timed requests contributed to these pooled generation rates. Each release generated 9,568 timed tokens. The prime-sieve workload is part of the total.
+
+| Workload | Tokens per release | RC3 tok/s | RC4 tok/s | Change |
+|:---|---:|---:|---:|---:|
+| Prime sieve | 2,048 | 203.120 | 209.221 | +3.00% |
+| Additional conversation tasks | 2,048 | 117.106 | 117.457 | +0.30% |
+| Additional coding tasks | 2,048 | 144.332 | 145.831 | +1.04% |
+| Seeded generation | 1,536 | 125.611 | 126.136 | +0.42% |
+| All timed tasks | 9,568 | 143.330 | 145.037 | +1.19% |
+
+Verification rounds fell from 3,024 to 2,992. Some prompts slowed down, including one explanation task at 116.83 versus 116.02 tok/s. Small differences can fall within timing noise. The 209.221 figure comes from this direct engine test. Use the matched HTTP panel for comparisons with original Scream.
+
+No prompts, outputs, authentication data or account identifiers are in the timing CSV. It reproduces the arithmetic and graphics. Exact model replay requires the private fixtures.
 
 ## Historical results
 
-The front page includes a workload only when both builds have the same number of observations and each build has at least two. This filter applies regardless of which version was faster. All observations are retained in the [raw timing records](benchmarks/rc3.csv).
+**RC3.** The December 28 RC3 run used a 3 GiB per-owner ceiling and one suite for short and long tasks. We compared input and token hashes, prompt and generated lengths, cache counts, finish reason and output hashes to the corresponding archived RC2 cases. The two coding conditions each have five runs. [RC3 data](benchmarks/rc3.csv) · [RC2 data](benchmarks/rc2.csv)
+
+**RC2 archive.** The short 512-token cases came from `SuppPark` with a 1 GiB ceiling per owner. The postcard and remaining cases came from `QualPark` with an 800 MiB ceiling. Both ran the RC2 engine. The latter run omitted two explanation requests. The separate short panel covered them. Warmups and cache-reset calls are excluded from both datasets. The original runs had fewer warmups.
+
+The earlier RC3 panel used the same HTTP route with a different date in the rendered prompt. The original 768K runs also had fewer warmups. In contrast, the Flow panel below used the same template date as original Scream and included two extra chat tasks.
 
 The archived coding test has two original observations and five on RC3 per cache condition. With 149 tokens cached, the full means were 138.04 and 193.28 tokens/s. Prompt processing at 54K measured 427.18 and 537.92 tokens/s in a single pass. The seeded postcard slowed from 96.69 to 94.05 tokens/s, also in a single pass. These are descriptive results.
 
@@ -74,22 +108,63 @@ This earlier comparison used **Flow 896K** on three cards. It includes both turn
 
 - **Generation speed** is generated tokens, including reasoning, divided by server decode seconds. The image answer excludes image encoding. The generation clock excludes prompt evaluation, client rendering and queue time.
 - **Prompt processing** is newly evaluated tokens divided by prefill seconds. On the 54,008-token retrieval, 149 were already cached and 53,859 were processed. Its answer and prefill rates use the same request.
-- **Individual rates** use the arithmetic mean of per-request rates. The table reports percent change as `100 × (RC3 / original - 1)` before rounding. The two coding rows differ only in how much of the prompt was reused. The chart uses the 149-token reuse case.
-- **Chat mix** pools dialogue, advice and explanation. Each side generated 3,072 tokens across six responses. Original Scream took 37.931 seconds of generation. See the CSV for each RC3 timing. Dividing the totals avoids giving a faster request extra weight.
+- **Individual rates** use the arithmetic mean of per-request rates. The table reports percent change as `100 × (RC4 / original - 1)` before rounding. The two coding rows differ only in how much of the prompt was reused. The chart shows both.
+- **Chat mix** pools dialogue, advice and explanation. Each side generated 3,072 tokens across six responses. Original Scream took 37.931 seconds of generation. See the CSV for each RC4 timing. Dividing the totals avoids giving a faster request extra weight.
 - **First token** is the first nonempty output delta observed by the streaming client, including any initial reasoning and queue wait. **First visible answer** uses the first content delta. **Paired completion** starts at A's submission and stops when both replies finish. These metrics are separate from decode throughput.
-- **Timing scope** is local to this host. The ring answers were 96 and 67 tokens, and the long answers were 77 and 82. The single sampled postcard with temperature 0.7, top-p 0.9 and seed 42 reused 149 and 151 tokens. Results with one observation are descriptive. Twenty repetitions of one cached retrieval are still one question.
+- **Timing scope** is local to this host. The ring answers were 96 and 67 tokens, and the long answers were 77 and 74. The single sampled postcard with temperature 0.7, top-p 0.9 and seed 42 reused 149 tokens on both engines. Results with one observation are descriptive. Twenty repetitions of one cached retrieval are still one question.
 
 ## Resuming conversations
+
+RC4 handling of two synthetic owners was checked separately. Cold requests with 9,216 and 15,361 tokens reused zero tokens. Overlapping returns restored 8,192 and 14,336 tokens respectively. Each owner received the expected distinct answer and repeat responses matched.
+
+### Earlier RC2 and RC3 comparison
 
 The [paired timings](benchmarks/returns.csv) use synthetic text with distinct labels near the beginning. They include first stream deltas and total elapsed time for overlapping HTTP requests. Both use the December 26 template date. A fresh process per order received two cold 99,648-token prompts followed by two rounds of seeded extensions. The second submission followed the first by about 180 ms. Reversing the order swaps authenticated identities while holding prompts and seeds fixed. RC2 has one archived baseline pair. The two RC3 repeat pairs have no separate RC2 repeat control.
 
 The comparison uses earlier RC2 records. Both identities had a warm matching prefix in RC3. Natural pressure stayed below the threshold that would have activated the new retention policy during the long returns. A separate offline replay substituted a 131 ms stall and verified that both slots could be kept without admitting new saves. The paired speedup measures successful prefix reuse. Its magnitude cannot be attributed to the retention change alone.
 
+## Independent Muse check
+
+The original Scream timing data can establish speed. To assess answer quality, we used a second runtime that shares neither the Triad engine nor DFlash. Both runners loaded the [official Meta Q4_K file](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf), verified by SHA-256. The reference used [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/8ea3a8cc) with layer splitting on the same three cards and F16 KV. It generated directly from the target. RC4 used its normal speculative path.
+
+On December 29, 2026, both engines received the same 26 prompts as identical token IDs. The independently rendered templates agreed after accounting for the beginning-of-text marker. Each question required one integer. We checked the visible answer against a programmatically calculated result. Each engine had 4,096 output tokens including reasoning, with `xhigh` effort and greedy decoding to remove sampling noise.
+
+| Test | llama.cpp | RC4 |
+|:---|---:|---:|
+| Reasoning and constraints | 13/14 | 13/14 |
+| Code tracing and algorithms | 12/12 | 11/12 |
+| Total | 25/26 | 24/26 |
+
+Both engines ran out of tokens counting four-digit numbers. A scheduling problem accounted for the other difference. The reference answered correctly in 1,548 tokens. RC4 reached the limit without a visible answer. All completed answers were correct. At 12,288 tokens, greedy RC4 solved digit counting in 4,522 tokens but still failed to finish the scheduling problem.
+
+We repeated both questions with RC3 in its normal configuration and with RC4 running the target alone. Both exhausted the 4,096-token allowance on both problems. The complete messages from RC3 with drafting and RC4 without drafting matched each other. These two misses therefore predate RC4 and can occur without speculation.
+
+We retried only those two problems with the same 12,288-token allowance on RC4, using [Meta's sampling settings](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) of temperature 1.0, top-p 0.95 and top-k 64. Both seeds (17 and 42) returned both correct integers. Digit counting took 4,725 and 5,067 tokens. Scheduling took 1,498 and 2,796. The retries do not replace the matched scores above.
+
+### Next-token scores
+
+A separate diagnostic compared the full 202,048-token vocabulary at the last 24 positions of each fixed prompt, 624 positions in all. We checked the diagnostic worker against the release worker across all 826 SM60 GPU code sections. The first-choice token matched llama.cpp at 612/624 positions during prompt processing and 613/624 in eight-row verification. Mean total variation distances between the corresponding softmax distributions were 0.0277 and 0.0280. The largest values were 0.396 and 0.423, so some differences were substantial. The two RC4 paths agreed at 621/624. All three agreed on the first generated token of every prompt.
+
+Two separate llama.cpp builds (8ea3a8cc and 7e997554) produced identical score bytes in the default probe. Repeating the first build with `GGML_CUDA_CUBLAS_COMPUTE_TYPE=f32` changed the arithmetic of eligible cuBLAS products while retaining the same Q4_K weights and F16 KV. The following comparison changes the reference, keeping RC4 fixed.
+
+| Compared with the FP32 cuBLAS probe | Same top token | Mean total variation | Maximum |
+|:---|---:|---:|---:|
+| Default llama.cpp | 613/624 | 0.02792 | 0.42093 |
+| RC4 prompt processing | 623/624 | 0.00225 | 0.06687 |
+| RC4 eight-row verification | 622/624 | 0.00259 | 0.08008 |
+
+Total variation is half the sum of the absolute probability differences across the vocabulary. Zero means identical distributions. The smaller differences point to arithmetic precision as an important factor. This probe does not run the whole model in FP32 or establish which continuation is best.
+
+These positions include shared template text. They do not sample an entire reasoning trace. A high top-choice agreement rate can coexist with different answers over thousands of generated tokens. This small, hand-designed suite cannot establish broad reasoning equivalence, performance on a software engineering benchmark or reliability at full context.
+
 ## Integrity checks
+
+With the December 28 template date, RC4 matched the archived RC3 responses on all 44 integrity cases, including reasoning text and stop reasons. All 112 named results and 226 logit audit digests matched across 113 requests. Greedy mode hashes the prompt logits. Sampling also hashes the rows passed to the sampler. These digests do not cover every intermediate greedy prediction. Tool calling and both video-order checks passed. A separate 23-request audit matched 4,790 generated token IDs. The short-window attention check compared 79 eight-row windows against the existing path in the same build. All 127,694,336 logits were finite and bit-identical. A branch replay checked 16 proposals, nine of which used the alternate. Those diagnostic replays are excluded from throughput.
+
 
 We compare fresh and cached paths separately. Check rendered token IDs, reasoning, visible text, tool messages, completion length, stop reason, prefix reuse and prompt/final logit digests. The [44-case panel](../PARKING_RESULTS.md) compares RC2 against the earlier corrected three-card engine. Stock Scream is outside that 44-case comparison. The shared failure was MBPP/473. A different floating-point reduction order can change near-ties across engine layouts.
 
-For a new candidate, repeat the long retrieval, cache rewind, sampled seeds, tool use, vision and reversed silent clips. Exercise two owners with identical inputs and changed prefixes. A user's first request must never restore the other user's cached state. Check both cancelled requests and low-memory fallback. The current suite did not fill all 917,504 slots.
+For a new candidate, repeat the long retrieval, cache rewind, sampled seeds, tool use, vision and reversed silent clips. Exercise two owners with identical inputs and changed prefixes. Each owner’s first request must never restore the other user's cached state. Check both cancelled requests and low-memory fallback. The current suite did not fill all 917,504 slots.
 
 ## Updating the results
 
@@ -104,5 +179,5 @@ python3 tools/render_benchmarks.py --check
 git diff --check
 ```
 
-5. Review the generated README region and [chart](assets/throughput.svg). The renderer checks coverage and basic cache and length agreement. A human still needs to verify request hashes, generation settings, context, dates and claims in the surrounding text. Choose five eligible series for the chart. The renderer rejects single or unequal samples and excludes them from the front-page table. Record the control, exclusions and caveats in [release history](RELEASES.md) and add a new report for changes to first-token latency or memory.
+5. Review the generated README region and [chart](assets/throughput.svg). The renderer checks coverage and basic cache and length agreement. A human still needs to verify request hashes, generation settings, context, dates and claims in the surrounding text. Choose eligible series for the chart. The renderer rejects single or unequal samples and excludes them from the front-page table. Record the control, exclusions and caveats in [release history](RELEASES.md) and add a new report for changes to first-token latency or memory.
 6. Verify the package from a clean checkout using [SETUP.md](../SETUP.md). Publish only reviewed source, documentation and anonymous timing counters. Keep raw logs and local binaries private. Preserve previous release tags and their evidence.

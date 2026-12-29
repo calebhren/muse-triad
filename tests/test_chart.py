@@ -20,3 +20,16 @@ class ChartPolicy(unittest.TestCase):
         results["dialogue"] = (120, 100, -16.7, 3, 3)
         self.assertIn("| Dialogue |", render.table(info, results))
         self.assertIn("-16.7%", render.chart(info, results))
+
+    def test_original_rows_and_plotted_rates(self):
+        info, results = render.load()
+        def original(tag):
+            return [s for s in (render.DATA / (tag + ".csv")).read_text().splitlines()
+                    if s.startswith("original,")]
+        self.assertEqual(original(info["tag"]), original("rc3"))
+        svg = render.chart(info, results)
+        for key in render.PLOT:
+            old, new, gain, *_ = results[key]
+            self.assertIn(f">{old:.1f}</text>", svg)
+            self.assertIn(f">{new:.1f}</text>", svg)
+            self.assertIn(f">{gain:+.1f}%</text>", svg)

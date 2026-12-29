@@ -25,18 +25,18 @@ sudo apt install ca-certificates curl python3.12 python3.12-venv libgomp1
 
 ## Install the prebuilt runtime
 
-**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256) into the same directory. GitHub’s automatic source archives predate the installer. Verify the runtime before extracting it.
+**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz.sha256) into the same directory. The automatic source archives do not include binaries. Verify the runtime before extracting it.
 
 ```bash
-sha256sum -c muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256 &&
-tar -xzf muse-triad-rc3-linux-x86_64-sm60.tar.gz &&
-cd muse-triad-rc3 &&
+sha256sum -c muse-triad-rc4-linux-x86_64-sm60.tar.gz.sha256 &&
+tar -xzf muse-triad-rc4-linux-x86_64-sm60.tar.gz &&
+cd muse-triad-rc4 &&
 ./triad install
 ```
 
-**From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc3.sha256) before extracting it.
+**From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc4.sha256) before extracting it.
 
-Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC3 bundle. Run [the model download](#get-the-model) next.
+Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC4 bundle. Run [the model download](#get-the-model) next.
 
 The helper stores data in `~/.local/share/muse-triad`. To use a different private directory, set `TRIAD_HOME` to an absolute path outside the checkout or extracted folder in **every** terminal. To prepare a server without internet access, complete the installation on a matching machine and [transfer the installed runtime](#build-on-another-machine).
 
@@ -54,7 +54,7 @@ cd muse-triad
 
 The first build fetches [llama.cpp at 7e99755](https://github.com/ggml-org/llama.cpp/tree/7e99755453eb8bde3054c969bc737ae8c5433268), compiles the CPU tokenizer and SM60 vision libraries, packages Python wheels and builds the optimized CUDA engine. Expect several minutes of compilation. Use `./triad build -j 2` to reduce parallelism. The installer can wait up to five minutes for system memory to become available again before starting the engine compiler.
 
-The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC3 bundle.
+The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC4 bundle.
 
 ## Get the model
 
@@ -116,7 +116,7 @@ The listener is local to the inference host. For a remote client, use a private 
 
 Use matching Ubuntu 24.04 x86-64 hosts. For a source build, the PC needs CUDA Toolkit 12.9 and sufficient memory. The prebuilt installer also works on a matching CPU-only host. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
 
-1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc3` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
+1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc4` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
 2. On the server, install the serving tools and clone this repository. Use the same Git commit as the builder. For a fresh installation using default paths, run the following on the server.
 
 ```bash
@@ -127,15 +127,15 @@ cd muse-triad
 install -d -m 700 "$HOME/.local/share/muse-triad"
 ```
 
-3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc3` directory.
+3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc4` directory.
 
 ```bash
-scp -rp "$HOME/.local/share/muse-triad/rc3" user@server:.local/share/muse-triad/
+scp -rp "$HOME/.local/share/muse-triad/rc4" user@server:.local/share/muse-triad/
 ```
 
 4. On the server, run `./triad prepare` to check the copied files and install the bundled Python packages without contacting a package index. Then [get the model](#get-the-model) and [start the server](#start-the-server).
 
-The installed prebuilt RC3 directory occupies about 166 MiB before creating the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
+The installed prebuilt RC4 directory occupies about 167 MiB before creating the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
 
 ## Troubleshooting
 
@@ -150,11 +150,11 @@ The installed prebuilt RC3 directory occupies about 166 MiB before creating the 
 | Still loading | Watch the serving terminal, wait for the model to load, then repeat `./triad check`. |
 | Missing libcuda.so.1 | Install the compatible NVIDIA driver on the serving host. A CPU-only builder can still compile the bundle. Never point the server at toolkit link stubs. |
 | GPU memory or peer access error | Check `nvidia-smi` and `nvidia-smi topo -m`. Confirm three idle 16 GiB P100s and compatible PCIe routing. |
-| Long conversation resumes slowly | The host can skip or evict saved prefixes under pressure. Check the [RC3 memory policy](RC3.md). |
+| Long conversation resumes slowly | The host can skip or evict saved prefixes under pressure. Check the [RC4 memory policy](RC4.md). |
 | Authentication fails | Check the base URL, model ID and both key files. The helper will not silently replace a partial key directory. |
 
 ## Updates and rollback
 
-Keep the previous checkout and its complete private state directory until you have tested a new build. Use another `TRIAD_HOME` for a trial. Stop the new process before starting the old one. The original `rc3` source tag predates the installer. Use the named Linux runtime asset or the current Git checkout for these commands.
+Keep the previous checkout and its complete private state directory until you have tested a new build. Use another `TRIAD_HOME` for a trial. Stop the new process before starting the old one. To restore RC3, use the [RC3 Linux runtime](https://github.com/calebhren/muse-triad/releases/tag/rc3) with its original launcher and state directory.
 
 [Component build instructions](docs/BUILD.md) · [Release history](docs/RELEASES.md) · [Test methodology](docs/BENCHMARKS.md)

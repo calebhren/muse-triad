@@ -8,9 +8,9 @@
 
 ## Quick start
 
-**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc3/muse-triad-rc3-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
+**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
 
-We run RC3 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
+We tested RC4 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
 
 Run these commands in the [verified, extracted archive](SETUP.md#install-the-prebuilt-runtime) or a fresh clone of `main`. In a clone, the installer downloads the runtime for you. Neither route requires a compiler.
 
@@ -47,44 +47,48 @@ The [original Muse engine](https://github.com/Megla123/Scream-P100/tree/c97ef299
 | Shared use | One request generates at a time. Each authenticated owner can keep a separate reusable text prefix in system RAM. |
 | Media | A separate encoder worker shares the GPUs. The server accepts images and samples timestamped frames from silent video. |
 
-[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](RC3.md)
+[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](RC4.md)
 
 ## Original Scream vs. Muse Triad
 
-We compared the original 768K configuration with **Duet Quick RC3** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
+We compared the original 768K configuration with **Duet Quick RC4** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
 
 <!-- rates:start -->
 
-**RC3** · 2026-12-28 · [engine source](https://github.com/calebhren/muse-triad/tree/b50f6178d2ed182d02e618f77373fca6b017244e)
+**RC4** · 2026-12-29 · [engine source](https://github.com/calebhren/muse-triad/tree/68a07d4b18ec4164c789825f9697fac6d5ed0f37)
 
-![Original Scream and Muse Triad RC3 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
+![Original Scream and Muse Triad RC4 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
 
-| Workload | Original Scream | Muse Triad RC3 | Change |
+| Workload | Original Scream | Muse Triad RC4 | Change |
 |:---|---:|---:|---:|
-| **Chat · three tasks pooled** | 80.99 | 113.82 | **+40.54%** |
-| Dialogue | 85.23 | 119.82 | +40.59% |
-| Casual advice | 74.25 | 104.75 | +41.09% |
-| Explanation | 84.46 | 118.14 | +39.88% |
-| Reasoning and code | 105.65 | 146.37 | +38.54% |
-| 54K cached answer | 96.33 | 129.71 | +34.65% |
+| **Coding · 149 of 336 cached** | 138.04 | 203.01 | **+47.06%** |
+| Coding · 335 of 336 cached | 138.12 | 204.13 | +47.78% |
+| **Chat · three tasks pooled** | 80.99 | 112.65 | **+39.10%** |
+| Dialogue | 85.23 | 114.36 | +34.18% |
+| Casual advice | 74.25 | 105.25 | +41.75% |
+| Explanation | 84.46 | 119.26 | +41.21% |
+| Reasoning and code | 105.65 | 147.84 | +39.93% |
+| 54K cached answer | 96.33 | 133.56 | +38.65% |
 
 <!-- rates:end -->
 
 Rates measure **generated tokens per second**, including reasoning. Prompt processing and queue time are excluded. The chat mix pools dialogue, advice and explanation. The cached 54K test repeats a single retrieval question.
 
-Only repeated workloads with equal run counts appear here. The template dates differed, so output tokens can differ. These measurements cover the whole configuration change. See the [methodology and full results](docs/BENCHMARKS.md) for coding, prefill, slower cases and earlier builds.
+Only repeated workloads with equal run counts appear here. Both engines used the December 23 template date. The two engines can produce different continuations. These measurements cover the whole configuration change. See the [methodology and full results](docs/BENCHMARKS.md) for prompt processing, individual trials and earlier builds.
 
 ## Validation and limits
 
-RC3 matched RC2 on 44 regression responses, 112 named checks and 226 logit digests. Both versions missed one coding problem. Testing included fixed seeds, tools, cache rewind, images, reversed silent clips and retrieval at 54,008 tokens. We have not tested a fully occupied 896K context.
+RC4 matched RC3 on all 44 regression responses, including reasoning text and stop reasons. The short attention kernel matched the reference path on 127,694,336 logits. See the [regression checks](docs/BENCHMARKS.md#integrity-checks). We have not tested a fully occupied 896K context.
 
-The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC3 notes](RC3.md) describe the memory budget, two-user tests and fallback behavior.
+On [26 independent reasoning and code questions](docs/BENCHMARKS.md#independent-muse-check), RC4 answered 24 correctly and llama.cpp answered 25 with the same weights. Both used greedy decoding and a 4,096-token limit. RC4 solved both unfinished tasks on two sampled retries each with a larger budget.
+
+The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC4 notes](RC4.md) describe the memory budget and fallback behavior.
 
 ## Project resources
 
 - [Build and test individual components](docs/BUILD.md)
 - [Review the Pascal kernel changes](REVIEW.md)
-- [Compare Flow, Duet and Duet Quick](docs/RELEASES.md)
+- [Compare RC4 with earlier releases](docs/RELEASES.md)
 - [Reproduce the published numbers](docs/BENCHMARKS.md#updating-the-results)
 
 ## Credits

@@ -24,7 +24,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path(os.environ.get("TRIAD_HOME", Path.home() / ".local/share/muse-triad")).expanduser().absolute()
 CUDA = Path("/usr/local/cuda-12.9")
-BUNDLE = HOME / "rc3"
+BUNDLE = HOME / "rc4"
 AUTH = HOME / "keys"
 MODEL = "muse-glimmer-1.5"
 SOURCE = "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF"
@@ -184,15 +184,15 @@ def inventory(root):
 def verify_bundle():
     index = BUNDLE / "files.json"
     if not index.is_file():
-        raise Problem("No complete RC3 runtime. Run ./triad install or ./triad build first.")
+        raise Problem("No complete RC4 runtime. Run ./triad install or ./triad build first.")
     if inventory(BUNDLE) != json.loads(index.read_text()):
         raise Problem("Runtime files changed or missing. Copy a clean bundle or rebuild under a new TRIAD_HOME.")
-    run(sys.executable, "-IB", ROOT / "tools/check_rc3.py", BUNDLE / "app")
+    run(sys.executable, "-IB", ROOT / "tools/check_rc4.py", BUNDLE / "app")
 
 
-ARCHIVE = "muse-triad-rc3-linux-x86_64-sm60.tar.gz"
-RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc3"
-PREFIX = "muse-triad-rc3"
+ARCHIVE = "muse-triad-rc4-linux-x86_64-sm60.tar.gz"
+RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc4"
+PREFIX = "muse-triad-rc4"
 
 
 def unpack_release(archive, destination, expected):
@@ -214,7 +214,7 @@ def unpack_release(archive, destination, expected):
 def install():
     if BUNDLE.exists():
         verify_bundle()
-        say("Keeping the existing RC3 runtime. Use a new TRIAD_HOME to install another copy.")
+        say("Keeping the existing RC4 runtime. Use a new TRIAD_HOME to install another copy.")
         return
     if platform.system() != "Linux" or platform.machine() != "x86_64" or sys.version_info[:2] != (3, 12):
         raise Problem("Use Python 3.12 on Ubuntu 24.04 x86-64 for the prebuilt runtime.")
@@ -224,7 +224,7 @@ def install():
         work = Path(tmp)
         native = ROOT / "native"
         if not native.is_dir():
-            pin = (ROOT / "tools/rc3.sha256").read_text().split()
+            pin = (ROOT / "tools/rc4.sha256").read_text().split()
             if len(pin) != 2 or pin[1] != ARCHIVE:
                 raise Problem("Missing or invalid release pin. Use a current checkout.")
             say("Downloading the prebuilt Pascal runtime from GitHub")
@@ -237,9 +237,9 @@ def install():
                 or any(p.is_symlink() for p in native.rglob("*"))
                 or inventory(native) != json.loads((native / "files.json").read_text())):
             raise Problem("The native runtime is incomplete or damaged. Download the release again.")
-        staged = work / "rc3"
+        staged = work / "rc4"
         shutil.copytree(native, staged)
-        run(sys.executable, "-IB", ROOT / "tools/check_rc3.py", staged / "app")
+        run(sys.executable, "-IB", ROOT / "tools/check_rc4.py", staged / "app")
         say("Fetching precompiled Python packages from PyPI and checking their hashes")
         venv.create(work / "fetch", with_pip=True)
         run(work / "fetch/bin/python", "-Im", "pip", "--isolated", "--disable-pip-version-check",
@@ -248,13 +248,13 @@ def install():
             "-r", ROOT / "tools/runtime.lock")
         (staged / "files.json").write_text(json.dumps(inventory(staged), indent=2) + "\n")
         staged.rename(BUNDLE)
-    say(f"Installed RC3 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
+    say(f"Installed RC4 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
 
 
 def build(jobs):
     if BUNDLE.exists():
         verify_bundle()
-        say(f"Reusing the verified RC3 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
+        say(f"Reusing the verified RC4 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
         return
     if not (ROOT / "tools/build_runtime.sh").is_file():
         raise Problem("Use ./triad install here. Building from source requires the Git checkout.")
@@ -272,7 +272,7 @@ def build(jobs):
     log = HOME / "build.log"
     say(f"Detailed progress in {log}")
     with log.open("w") as out, tempfile.TemporaryDirectory(dir=HOME) as tmp:
-        staging = Path(tmp) / "rc3"
+        staging = Path(tmp) / "rc4"
         staging.mkdir()
 
         def step(label, *command):
@@ -280,7 +280,7 @@ def build(jobs):
             try:
                 run(*command, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
             except subprocess.CalledProcessError:
-                for detail in Path(tmp).glob(".rc3-build.*/burstflow.log"):
+                for detail in Path(tmp).glob(".rc4-build.*/burstflow.log"):
                     with detail.open() as src:
                         shutil.copyfileobj(src, out)
                 raise Problem(f"{label} failed. Check {log} and retry ./triad build.") from None
@@ -298,13 +298,13 @@ def build(jobs):
              "--disable-pip-version-check", "--wheel-dir", staging / "wheels",
              ll / "gguf-py", "-r", ROOT / "tools/requirements.txt")
         compiler_ready()
-        step("[3/3] Compiling and testing Muse Triad", "bash", ROOT / "tools/package_rc3.sh",
+        step("[3/3] Compiling and testing Muse Triad", "bash", ROOT / "tools/package_rc4.sh",
              Path(tmp) / "app")
         (Path(tmp) / "app").rename(staging / "app")
         (staging / "files.json").write_text(json.dumps(inventory(staging), indent=2) + "\n")
         staging.rename(BUNDLE)
     verify_bundle()
-    say(f"RC3 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
+    say(f"RC4 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
 
 
 def credentials(create=False):
@@ -347,7 +347,7 @@ def credentials(create=False):
 
 def prepare():
     verify_bundle()
-    env = HOME / "python-rc3"
+    env = HOME / "python-rc4"
     marker = env / "installed"
     fingerprint = digest(BUNDLE / "files.json")
     python = env / "bin/python"
@@ -376,7 +376,7 @@ def serve(folder, port, handle):
                MG_PRIVATE_DIGEST=str(AUTH / "owner2.digest"), MODEL_DIR=str(folder),
                SERVE_PYTHON=str(python), LOOPBACK_PORT=str(port))
     app = BUNDLE / "app"
-    run(sys.executable, "-IB", ROOT / "tools/check_rc3.py", app, "--runtime", env=env)
+    run(sys.executable, "-IB", ROOT / "tools/check_rc4.py", app, "--runtime", env=env)
     handle.seek(0)
     handle.truncate()
     handle.write(str(port))
@@ -443,8 +443,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     doctor = sub.add_parser("doctor", help="check build tools or inspect the serving host")
     doctor.add_argument("--serve", action="store_true", help="check the serving CPU and GPU inventory")
-    sub.add_parser("install", help="install the prebuilt RC3 runtime without a compiler")
-    make = sub.add_parser("build", help="build the RC3 runtime and offline wheels")
+    sub.add_parser("install", help="install the prebuilt RC4 runtime without a compiler")
+    make = sub.add_parser("build", help="build the RC4 runtime and offline wheels")
     make.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
                       help="parallel dependency build jobs (default up to 4)")
     for name, help_text in (("download", "download and verify 19.23 GB from Meta"),

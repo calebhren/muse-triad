@@ -1,5 +1,7 @@
 # Guarded conversation parking on three P100s
 
+> **RC2 parking trials.** This page records an earlier configuration. See [RC4](RC4.md) for current defaults and memory limits.
+
 ## Decision
 
 Keep RC1 as the rollback. This private experiment uses its existing two checkpoint slots. The experimental launcher defaults to 800 MiB per authenticated identity. Allow 1,024 MiB only as an opportunistic ceiling on this specific host. No additional conversation pool, disk cache or swap budget is allocated. There is no deployment change.

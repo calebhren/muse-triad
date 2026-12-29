@@ -1,7 +1,7 @@
 {
-  "tag": "rc3",
-  "label": "RC3",
+  "tag": "rc4",
+  "label": "RC4",
   "baseline": "Original Scream",
-  "source": "b50f6178d2ed182d02e618f77373fca6b017244e",
-  "date": "2026-12-28"
+  "source": "68a07d4b18ec4164c789825f9697fac6d5ed0f37",
+  "date": "2026-12-29"
 }

@@ -1,5 +1,7 @@
 # Experimental Muse CPU tokenizer
 
+> **Standalone tokenizer.** The [RC4 launcher](../../../release/candidate.sh) enables an 8 MiB tokenizer cache per owner. The defaults below describe the standalone helper.
+
 This helper adapts Megla123/Scream-P100 engine-m5n/serve/m5n_tok.cpp from b58f4c573964ba8c6436d7455efab0c5f091cf61 for two authenticated owners. It preserves the original response format and disables caching by default. It does not change model weights, GPU kernels, rendering or sampling.
 
 The upstream tokenizer uses one cache per process and a Tekken-specific newline split. Here each authenticated owner gets separate entries, lifetime counters and eviction. The helper cuts only around unambiguous special tokens. A failed vocabulary or self-test check, missing owner, invalid cache budget, input larger than one sixteenth of the budget, or more than 4096 less-than characters falls back to whole-text tokenization. The per-owner budget estimates retained payload including string capacities and an entry allowance. It is not a bound on process RSS or temporary scratch. Text and token IDs can remain in process memory until eviction or exit. Restart the tokenizer when reassigning owner slots. There is no disk cache. The wrapper supplies the owner from authentication and explicitly disables the upstream global cache.

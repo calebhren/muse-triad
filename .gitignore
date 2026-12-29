@@ -47,6 +47,7 @@ engine-mg/serve/tokenizer/muse_tok
 *.trace
 *.sqlite*
 .rc3-build.*/
+.rc4-build.*/
 duet-quick-*/
 burstflow
 vis3

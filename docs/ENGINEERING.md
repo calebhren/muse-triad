@@ -8,7 +8,7 @@ A third accelerator can increase throughput only when the time it saves exceeds 
 
 The reference is the dual-text configuration we measured from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a). We kept the upstream Muse model implementation, quantized operations and DFlash approach as the starting point. We also carried later upstream fixes into the fork. The table describes the configurations in this experiment. It makes no claim about the speed or feature set of upstream HEAD.
 
-| Component | Archived configuration | Muse Triad · Duet Quick RC3 |
+| Component | Archived configuration | Muse Triad · Duet Quick RC4 |
 |:---|:---|:---|
 | Text compute | Two outer cards | All three cards participate in each layer |
 | Vision | Third card allocated to the encoder | Split encoder with a separate worker and per-item timeout |
@@ -38,6 +38,8 @@ The 896K allocation needed additional VRAM. In the earlier matched Flow comparis
 DFlash proposes several continuations. Muse checks a window of candidates in a single target pass. A predictable stretch of code can let the server emit several tokens per pass. In dialogue, the first disagreement often comes sooner, so checking a wide window can waste computation. The planner uses recent acceptance to decide how much to verify. The target still checks the candidates and governs which tokens are emitted.
 
 The engine can reuse weight reads across several rows in a verification window. Widths of one to four rows need different launch choices from wider windows. We profiled all 52 layers, tuned the projections and reductions by width and kept settings in one launcher. Users never have to choose a separate engine for code or conversation. Final vocabulary scoring is split as well, in groups of 32 rows.
+
+RC4 uses one verification row for an alternate continuation when two draft scores are close and a later guess has low confidence. The two branches share the same verified prefix. If Muse selects the alternate, the engine commits its KV state and hidden features. Otherwise it keeps the main path or stops at the first disagreement. The optimization is limited to eligible short windows. At width eight, the attention kernel processes two queries and two heads together when the key range is contiguous and fits in nine tiles. It falls back at wraparound and for longer ranges.
 
 **Source** · [DFlash](../engine-mg/src/mg_draft.cuh) · [window kernels](../engine-mg/src/mg_win.cuh) · [serving logic](../engine-mg/src/q4e_serve.cpp) · [width settings](../release/flow-auto) · [short-window settings](../release/burst-eval)
 
