@@ -16,6 +16,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import venv
@@ -183,10 +184,71 @@ def inventory(root):
 def verify_bundle():
     index = BUNDLE / "files.json"
     if not index.is_file():
-        raise Problem("No complete RC3 runtime. Run ./triad build or copy the rc3 directory from the builder.")
+        raise Problem("No complete RC3 runtime. Run ./triad install or ./triad build first.")
     if inventory(BUNDLE) != json.loads(index.read_text()):
         raise Problem("Runtime files changed or missing. Copy a clean bundle or rebuild under a new TRIAD_HOME.")
     run(sys.executable, "-IB", ROOT / "tools/check_rc3.py", BUNDLE / "app")
+
+
+ARCHIVE = "muse-triad-rc3-linux-x86_64-sm60.tar.gz"
+RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc3"
+PREFIX = "muse-triad-rc3"
+
+
+def unpack_release(archive, destination, expected):
+    """Only unpack the pinned Linux release, never arbitrary links or special files."""
+    if not re.fullmatch("[0-9a-f]{64}", expected) or digest(archive) != expected:
+        raise Problem("Release checksum mismatch. No files were installed. Check the current release notes.")
+    with tarfile.open(archive, "r:gz") as package:
+        members = package.getmembers()
+        names = set()
+        for item in members:
+            path = Path(item.name)
+            if (not item.isfile() or not path.parts or path.parts[0] != PREFIX
+                    or ".." in path.parts or path in names or item.size < 0):
+                raise Problem("Unexpected release archive layout.")
+            names.add(path)
+        package.extractall(destination, members=members, filter="data")
+
+
+def install():
+    if BUNDLE.exists():
+        verify_bundle()
+        say("Keeping the existing RC3 runtime. Use a new TRIAD_HOME to install another copy.")
+        return
+    if platform.system() != "Linux" or platform.machine() != "x86_64" or sys.version_info[:2] != (3, 12):
+        raise Problem("Use Python 3.12 on Ubuntu 24.04 x86-64 for the prebuilt runtime.")
+    if importlib.util.find_spec("ensurepip") is None:
+        raise Problem("Install python3.12-venv and retry ./triad install.")
+    with tempfile.TemporaryDirectory(dir=HOME) as tmp:
+        work = Path(tmp)
+        native = ROOT / "native"
+        if not native.is_dir():
+            pin = (ROOT / "tools/rc3.sha256").read_text().split()
+            if len(pin) != 2 or pin[1] != ARCHIVE:
+                raise Problem("Missing or invalid release pin. Use a current checkout.")
+            say("Downloading the prebuilt Pascal runtime from GitHub")
+            archive = work / ARCHIVE
+            run("curl", "-q", "--proto", "=https", "-fL", "--retry", "3", "--progress-bar",
+                "-o", archive, f"{RELEASE}/{ARCHIVE}")
+            unpack_release(archive, work, pin[0])
+            native = work / PREFIX / "native"
+        if (not (native / "files.json").is_file()
+                or any(p.is_symlink() for p in native.rglob("*"))
+                or inventory(native) != json.loads((native / "files.json").read_text())):
+            raise Problem("The native runtime is incomplete or damaged. Download the release again.")
+        staged = work / "rc3"
+        shutil.copytree(native, staged)
+        run(sys.executable, "-IB", ROOT / "tools/check_rc3.py", staged / "app")
+        say("Fetching precompiled Python packages from PyPI and checking their hashes")
+        venv.create(work / "fetch", with_pip=True)
+        run(work / "fetch/bin/python", "-Im", "pip", "--isolated", "--disable-pip-version-check",
+            "download", "--only-binary=:all:", "--no-deps", "--require-hashes",
+            "--index-url", "https://pypi.org/simple", "--quiet", "--dest", staged / "wheels",
+            "-r", ROOT / "tools/runtime.lock")
+        (staged / "files.json").write_text(json.dumps(inventory(staged), indent=2) + "\n")
+        staged.rename(BUNDLE)
+    say(f"Installed RC3 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
 
 
 def build(jobs):
@@ -194,6 +256,8 @@ def build(jobs):
         verify_bundle()
         say(f"Reusing the verified RC3 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
         return
+    if not (ROOT / "tools/build_runtime.sh").is_file():
+        raise Problem("Use ./triad install here. Building from source requires the Git checkout.")
     host_checks(True)
     cache = HOME / "cache"
     ll = cache / "llama.cpp"
@@ -235,7 +299,8 @@ def build(jobs):
              ll / "gguf-py", "-r", ROOT / "tools/requirements.txt")
         compiler_ready()
         step("[3/3] Compiling and testing Muse Triad", "bash", ROOT / "tools/package_rc3.sh",
-             staging / "app")
+             Path(tmp) / "app")
+        (Path(tmp) / "app").rename(staging / "app")
         (staging / "files.json").write_text(json.dumps(inventory(staging), indent=2) + "\n")
         staging.rename(BUNDLE)
     verify_bundle()
@@ -378,6 +443,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     doctor = sub.add_parser("doctor", help="check build tools or inspect the serving host")
     doctor.add_argument("--serve", action="store_true", help="check the serving CPU and GPU inventory")
+    sub.add_parser("install", help="install the prebuilt RC3 runtime without a compiler")
     make = sub.add_parser("build", help="build the RC3 runtime and offline wheels")
     make.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
                       help="parallel dependency build jobs (default up to 4)")
@@ -398,13 +464,15 @@ def main():
     elif args.command in ("download", "verify"):
         with lock("download.lock"):
             models(args.folder.expanduser().resolve(), fetch=args.command == "download", verify=True)
-    elif args.command in ("build", "prepare"):
+    elif args.command in ("build", "prepare", "install"):
         with lock("build.lock"):
             if args.command == "build":
                 if args.jobs < 1:
                     raise Problem("Use at least one build job.")
                 build(args.jobs)
             else:
+                if args.command == "install":
+                    install()
                 prepare()
                 say("Runtime verified. No model or GPU was loaded.")
     elif args.command == "serve":
