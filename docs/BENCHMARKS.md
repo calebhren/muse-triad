@@ -1,12 +1,12 @@
 # Muse Triad benchmark protocol
 
-[Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc4.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
+[Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc5.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
 
 ## How to read the comparison
 
 The question was whether a third PCIe P100 could earn its place in a text-serving machine. We compared the original two-card text configuration against the complete three-card engine on the same host. This measures the effect of the hardware layout, kernels, planner and serving changes together. It cannot isolate the contribution of the third card alone. For smaller controlled experiments, see [engineering notes](ENGINEERING.md#which-changes-earned-their-place).
 
-| Setting | Original Scream | Muse Triad · Duet Quick RC4 |
+| Setting | Original Scream | Muse Triad · Duet Quick RC5 |
 |:---|:---|:---|
 | Physical hardware | 3 × 16 GiB Tesla P100 PCIe | Same |
 | Text / vision | 2 text cards, 1 vision card | 3 text cards, split vision |
@@ -21,33 +21,50 @@ The question was whether a third PCIe P100 could earn its place in a text-servin
 
 Both configurations ran on the same Core i7-5930K host with about 15.5 GiB of usable RAM, 4 GiB of swap and stock NVIDIA drivers. The CUDA build targeted Pascal SM60.
 
+The RC5 HTTP run peaked at 14,859 / 14,671 / 14,925 MiB and 43 / 56 / 47 °C in physical card order. The largest sampled power reading was 164.24 W with 150 W configured. The separate integrity run peaked at 170.27 W and 57 °C. The driver setting applies over time.
+
 The three PCIe P100s shared forced-air cooling. Each card had its own 150 W driver limit. In the RC4 HTTP run, the three cards peaked at 14,857 / 14,669 / 14,923 MiB of VRAM and 40 / 51 / 44 °C in physical GPU order. The 150 W setting regulates power over time. The highest individual reading in that run was 164.85 W. The separate integrity and two-owner run reached 178.15 W and a peak temperature of 57 °C. See [telemetry limitations](../PARKING_RESULTS.md).
 
 ## Evidence and comparability
 
 **Original.** We used the historical short and long archives named `og23short` and `og23long`. The second archive's coding warmup does not count as a timed short run. The short panel provides the 336-token prime sieve, dialogue, casual advice, explanation, reasoning and sampled postcard. The long panel provides the ring retrieval, rewind, short answer, image and 54K tasks.
 
-**RC4.** On December 29, 2026 we replayed the original requests through the authenticated HTTP server with the December 23 template date. Both sides have 38 measurements including the sampled postcard. The two coding conditions share the same 336-token prompt. The first reuses 149 tokens and the second reuses 335. Each generated 512 tokens per run. The front page shows only equal counts with at least two observations on each side.
+**RC4 and RC5.** On December 29, 2026 we replayed the original requests through the authenticated HTTP server with the December 23 template date. Both sides have 38 measurements including the sampled postcard. The two coding conditions share the same 336-token prompt. The first reuses 149 tokens and the second reuses 335. Each generated 512 tokens per run. The front page shows only equal counts with at least two observations on each side.
 
-All 38 request hashes and cache splits matched. Only 5 of the 38 output hashes matched original Scream. That corresponds to 4 of 11 distinct requests. The initial 54K query and its 20 cached repeats account for 21 of the 33 differences. Both engines retrieved the correct marker. Hashes include reasoning and do not grade answer quality. The two GPU layouts can choose different tokens at a near tie. For example, the original 54K answer contained 77 tokens and RC4 emitted 74. Repeating the cached request 20 times measures timing variation for one question. It does not add 20 distinct retrieval problems.
+The [RC5 HTTP run](benchmarks/rc5.csv) used the public worker and tokenizer. Its input hashes, cache counts, generated lengths, finishes and complete response hashes matched the [RC4 archive](benchmarks/rc4.csv) on all 38 timed requests. The comparison with original Scream uses the same archived baseline as RC4.
+
+All 38 request hashes and cache splits matched. Only 5 of the 38 output hashes matched original Scream. That corresponds to 4 of 11 distinct requests. The initial 54K query and its 20 cached repeats account for 21 of the 33 differences. Both engines retrieved the correct marker. Hashes include reasoning and do not grade answer quality. The two GPU layouts can choose different tokens at a near tie. For example, the original 54K answer contained 77 tokens and both RC4 and RC5 emitted 74. Repeating the cached request 20 times measures timing variation for one question. It does not add 20 distinct retrieval problems.
 
 The timing harness checked required markers and lengths. It did not execute generated programs or grade open-ended prose. Several requests hit their generation limit, and the 13-token test had no visible answer on either engine. Treat these as speed measurements.
+
+## RC5 prompt processing
+
+On December 29, 2026, we compared the [new reduction](ENGINEERING.md#rc5-prompt-processing) with RC4 on the same three cards at 896K. Two prompts with short retrieval answers were submitted twice per build. We checked the input hash, cache split, full response hash, output length and stop reason against the reference on every read. RC4 readings came from two earlier launches. RC5 used two separate launches, each warmed with the same seeded explanation request that directly preceded the two RC4 prompts. A preliminary read following a long retrieval had a different cache split and was excluded. Rates pool fresh tokens over measured prompt time. The wall clock to the first visible answer also includes queueing, tokenization and any reasoning before the answer.
+
+| Fresh tokens | RC4 mean | RC5 mean | RC4 tok/s | RC5 tok/s | Change |
+|---:|---:|---:|---:|---:|---:|
+| 5,897 | 10.91 s | 9.32 s | 540.4 | 632.7 | +17.1% |
+| 16,976 | 29.66 s | 26.53 s | 572.3 | 639.9 | +11.8% |
+
+[Individual measurements](benchmarks/rc4-vs-rc5-prefill.csv) include the exact cache count on each request. These two sizes illustrate the scale of the improvement on this host. They do not characterize all prompt lengths.
+
+On the separate 54,008-token retrieval request, each build read 53,859 tokens after reusing 149. RC4 processed 539.46 tokens/s and RC5 589.31 (+9.2%). This is one observation per build.
 
 ### Single observations
 
 Each row below has one request per engine. The 54K prompt and answer rows time two stages of the same request. These measurements are descriptive and excluded from the front page.
 
-| Workload in tokens/s | Original Scream | RC4 | Change |
+| Workload in tokens/s | Original Scream | RC5 | Change |
 |:---|---:|---:|---:|
-| Seeded postcard | 96.69 | 101.90 | +5.39% |
-| Ring buffer lookup | 125.93 | 166.96 | +32.57% |
-| Cache rewind | 158.67 | 198.98 | +25.41% |
+| Seeded postcard | 96.69 | 101.29 | +4.76% |
+| Ring buffer lookup | 125.93 | 166.34 | +32.08% |
+| Cache rewind | 158.67 | 198.57 | +25.15% |
 | 13-token answer | 146.73 | 194.03 | +32.24% |
-| Image answer, generation only | 117.79 | 180.89 | +53.57% |
-| 54K prompt processing | 427.18 | 539.46 | +26.28% |
-| 54K answer | 91.16 | 128.79 | +41.28% |
+| Image answer, generation only | 117.79 | 179.42 | +52.32% |
+| 54K prompt processing | 427.18 | 589.31 | +37.95% |
+| 54K answer | 91.16 | 147.88 | +62.23% |
 
-### Direct comparison with RC3
+### Historical comparison of RC3 and RC4
 
 On the [December 28 template](benchmarks/rc3-vs-rc4.csv), we compared the December 29 RC4 HTTP run with archived RC3 on the same three cards. Five runs per build with 149 cached tokens averaged 193.28 and 196.20 tok/s respectively (+1.51%). Dialogue moved from 119.82 to 118.78 tok/s (−0.87%). These are separate visits to the server. The template date and benchmark protocol both matter when comparing coding results.
 
@@ -115,7 +132,7 @@ This earlier comparison used **Flow 896K** on three cards. It includes both turn
 
 ## Resuming conversations
 
-RC4 handling of two synthetic owners was checked separately. Cold requests with 9,216 and 15,361 tokens reused zero tokens. Overlapping returns restored 8,192 and 14,336 tokens respectively. Each owner received the expected distinct answer and repeat responses matched.
+RC4 and RC5 handling of two synthetic owners was checked separately. Cold requests with 9,216 and 15,361 tokens reused zero tokens. Overlapping returns restored 8,192 and 14,336 tokens respectively. Each owner received the expected distinct answer and repeat responses matched.
 
 ### Earlier RC2 and RC3 comparison
 
@@ -124,6 +141,10 @@ The [paired timings](benchmarks/returns.csv) use synthetic text with distinct la
 The comparison uses earlier RC2 records. Both identities had a warm matching prefix in RC3. Natural pressure stayed below the threshold that would have activated the new retention policy during the long returns. A separate offline replay substituted a 131 ms stall and verified that both slots could be kept without admitting new saves. The paired speedup measures successful prefix reuse. Its magnitude cannot be attributed to the retention change alone.
 
 ## Independent Muse check
+
+**RC5 replay.** We reused the exact input token IDs and decoding settings of all 51 RC4 requests. Every final answer after trimming surrounding whitespace, finish reason and output token count matched RC4. The runs generated 69,493 tokens per build, including reasoning. On the 26 greedy cases we also checked reasoning character counts. This replay did not compare every hidden token or re-run the two reference engines. [Per-question results](benchmarks/quality-rc5.csv) retain the original scoring and flags, including the three disputed physics items.
+
+**Original three-engine test**
 
 On December 29, 2026, we ran 51 questions on each of three engines. All three loaded the same [official INT4 Q4_K weights](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf) with an F16 KV cache on the test host. We verified the model file by SHA-256. [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/8ea3a8cc) split layers across the three GPUs and decoded directly from the target. [Original Scream](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a/engine-mg) used two text GPUs at 768K. RC4 used three at 896K. Both used DFlash.
 
@@ -193,6 +214,10 @@ All 44 regression messages and stop reasons matched. All 77 additional response 
 The estimated minimum margin was about 260 MiB after accounting for device-reserved memory. Temperature peaked at 57°C in both runs. The configured limit stayed at 150 W per GPU. The largest sampled board readings were 178.15 W at 896K and 178.96 W at 1M. Those peaks do not measure sustained draw. The performance and 51-question tables above use 896K for RC4.
 
 ## Integrity checks
+
+RC5 matched the 44 RC4 regression messages, including reasoning, and all 226 recorded prompt and final logit digests on the same inputs. We also checked seeded sampling, tool use, image input, reversed silent clips, a cache rewind and overlapping requests from two owners. Each owner recovered the correct 8,192- or 14,336-token prefix twice. Those prefix lengths reflect the test prompts. The 44 cases and 51-question comparison are separate checks.
+
+The regression panels used a local build with the CUDA runtime linked statically. The published binary links the host CUDA runtime dynamically. The 38 matched HTTP observations above used that public build. The packaged launcher passed a separate check with two temporary client keys. Both clients received the expected answer and anonymous access was rejected. We did not run the entire question panel a second time on the packaged binary.
 
 With the December 28 template date, RC4 matched the archived RC3 responses on all 44 integrity cases, including reasoning text and stop reasons. All 112 named results and 226 logit audit digests matched across 113 requests. Greedy mode hashes the prompt logits. Sampling also hashes the rows passed to the sampler. These digests do not cover every intermediate greedy prediction. Tool calling and both video-order checks passed. A separate 23-request audit matched 4,790 generated token IDs. The short-window attention check compared 79 eight-row windows against the existing path in the same build. All 127,694,336 logits were finite and bit-identical. A branch replay checked 16 proposals, nine of which used the alternate. Those diagnostic replays are excluded from throughput.
 

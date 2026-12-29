@@ -1,6 +1,6 @@
 # Experimental Muse CPU tokenizer
 
-> **Standalone tokenizer.** The [RC4 launcher](../../../release/candidate.sh) enables an 8 MiB tokenizer cache per owner. The defaults below describe the standalone helper.
+> **Standalone tokenizer.** The [RC5 launcher](../../../release/candidate.sh) enables an 8 MiB tokenizer cache per owner. The defaults below describe the standalone helper.
 
 This helper adapts Megla123/Scream-P100 engine-m5n/serve/m5n_tok.cpp from b58f4c573964ba8c6436d7455efab0c5f091cf61 for two authenticated owners. It preserves the original response format and disables caching by default. It does not change model weights, GPU kernels, rendering or sampling.
 

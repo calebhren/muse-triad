@@ -2,7 +2,7 @@
 
 RC4 improves short-context generation for Muse Glimmer 1.5 30B on three 16 GiB Tesla P100 PCIe cards. It uses the same Q4_K target and DFlash draft, F16 KV cache and 917,504-token allocation as RC3.
 
-The [current checkout](https://github.com/calebhren/muse-triad/blob/main/SETUP.md#experimental-1m-context) also supports an experimental 1M allocation. The published 51-question comparison used 896K.
+The [RC4-era checkout](https://github.com/calebhren/muse-triad/blob/3f3f51269284169783bd8229ef020f7f55528b3b/SETUP.md#experimental-1m-context) also supported an experimental 1M allocation. The published 51-question comparison used 896K.
 
 ## Verification
 

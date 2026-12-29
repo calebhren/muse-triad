@@ -1,4 +1,4 @@
-"""Offline checks for the pinned RC4 archive layout and local install path."""
+"""Offline checks for the pinned RC5 archive layout and local install path."""
 import hashlib
 import importlib.util
 import io
@@ -53,7 +53,7 @@ class ReleaseInstall(unittest.TestCase):
         cli = self.cli
         cli.HOME = self.root
         cli.ROOT = self.root / "source"
-        cli.BUNDLE = self.root / "rc4"
+        cli.BUNDLE = self.root / "rc5"
         native = cli.ROOT / "native"
         native.mkdir(parents=True)
         (native / "files.json").write_text(json.dumps({}))

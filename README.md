@@ -8,9 +8,9 @@
 
 ## Quick start
 
-**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc4/muse-triad-rc4-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
+**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
 
-We tested RC4 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
+We tested RC5 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
 
 Run these commands in the [verified, extracted archive](SETUP.md#install-the-prebuilt-runtime) or a fresh clone of `main`. In a clone, the installer downloads the runtime for you. Neither route requires a compiler.
 
@@ -43,32 +43,43 @@ The [original Muse engine](https://github.com/Megla123/Scream-P100/tree/c97ef299
 | Feed-forward network | Each card handles 6,656 channels in every one of the 52 layers. |
 | Attention | Each sliding-window layer assigns 12, 12 and 8 query heads. The global layers rotate which card stores both key/value groups. |
 | Speculative decoding | All three cards run DFlash and score the vocabulary. Muse verifies draft tokens before accepting them. |
-| Context | The default is 896K. A [1M option](SETUP.md#experimental-1m-context) is available in a current checkout. Both use F16 KV and Q4_K weights for the target and draft. |
+| Context | The default is 896K. A [1M option](SETUP.md#experimental-1m-context) is available in the release and source checkout. Both use F16 KV and Q4_K weights for the target and draft. |
 | Shared use | One request generates at a time. Each authenticated owner can keep a separate reusable text prefix in system RAM. |
 | Media | A separate encoder worker shares the GPUs. The server accepts images and samples timestamped frames from silent video. |
 
-[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](RC4.md)
+[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](RC5.md)
+
+## Reading long prompts
+
+RC5 moves one third less data between cards when combining large batches of prompt rows. The benefit comes before the first token. A short follow-up that reuses a saved prompt has much less work to skip.
+
+| New tokens to read | RC4 time | RC5 time | RC4 tok/s | RC5 tok/s | Throughput |
+|:---|---:|---:|---:|---:|---:|
+| 5,897 | 10.91 s | 9.32 s | 540.4 | 632.7 | +17.1% |
+| 16,976 | 29.66 s | 26.53 s | 572.3 | 639.9 | +11.8% |
+
+Two reads per size and release on the same three cards. Rates use total fresh tokens divided by total prompt time. [Trial data and method](docs/BENCHMARKS.md#rc5-prompt-processing)
 
 ## Original Scream vs. Muse Triad
 
-We compared the original 768K configuration with **Duet Quick RC4** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
+We compared the original 768K configuration with **Duet Quick RC5** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
 
 <!-- rates:start -->
 
-**RC4** · 2026-12-29 · [engine source](https://github.com/calebhren/muse-triad/tree/68a07d4b18ec4164c789825f9697fac6d5ed0f37)
+**RC5** · 2026-12-29 · [engine source](https://github.com/calebhren/muse-triad/tree/2ba28e430178132a7a68b7d1a2217959348186c9)
 
-![Original Scream and Muse Triad RC4 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
+![Original Scream and Muse Triad RC5 generation rates. The next table gives each measurement.](docs/assets/throughput.svg)
 
-| Workload | Original Scream | Muse Triad RC4 | Change |
+| Workload | Original Scream | Muse Triad RC5 | Change |
 |:---|---:|---:|---:|
-| **Coding · 149 of 336 cached** | 138.04 | 203.01 | **+47.06%** |
-| Coding · 335 of 336 cached | 138.12 | 204.13 | +47.78% |
-| **Chat · three tasks pooled** | 80.99 | 112.65 | **+39.10%** |
-| Dialogue | 85.23 | 114.36 | +34.18% |
-| Casual advice | 74.25 | 105.25 | +41.75% |
-| Explanation | 84.46 | 119.26 | +41.21% |
-| Reasoning and code | 105.65 | 147.84 | +39.93% |
-| 54K cached answer | 96.33 | 133.56 | +38.65% |
+| **Coding · 149 of 336 cached** | 138.04 | 201.51 | **+45.98%** |
+| Coding · 335 of 336 cached | 138.12 | 203.83 | +47.57% |
+| **Chat · three tasks pooled** | 80.99 | 112.23 | **+38.57%** |
+| Dialogue | 85.23 | 113.88 | +33.62% |
+| Casual advice | 74.25 | 104.84 | +41.20% |
+| Explanation | 84.46 | 118.89 | +40.77% |
+| Reasoning and code | 105.65 | 147.36 | +39.48% |
+| 54K cached answer | 96.33 | 135.03 | +40.17% |
 
 <!-- rates:end -->
 
@@ -78,25 +89,25 @@ Only repeated workloads with equal run counts appear here. Both engines used the
 
 ## Does the speedup change answer quality?
 
-We gave the same 51 questions to **llama.cpp**, **original Scream** and **Muse Triad RC4** on December 29, 2026. All three scored **45/51** with Meta's Muse Glimmer 1.5 30B INT4 weights. The llama.cpp reference generated directly from Muse. Both Scream builds used DFlash.
+**Muse Triad RC5, original Scream and llama.cpp each scored 45/51** on a small panel of coding, math, reasoning and retrieval tasks. We replayed the 51 questions on RC5 and compared the results with the earlier runs. RC5 reproduced RC4's visible answers, token counts and stop reasons on every question.
 
-![Each column represents one question. All three engines scored 45/51. RC4 reached six token limits and each baseline reached five and answered one question incorrectly.](docs/assets/quality-rc4.svg)
+![Each column represents one question. All three engines scored 45/51. RC5 reached six token limits and each baseline reached five and answered one question incorrectly.](docs/assets/quality-rc5.svg)
 
-RC4 passed all six Python programming tasks and all six math questions. It reached the token limit on all six of its misses. Compared with llama.cpp, RC4 missed a scheduling problem and gained a point on a disputed physics question. Excluding three flagged physics items gives **45/48 for llama.cpp, 43/48 for Scream and 44/48 for RC4**.
+RC5 passed all six Python programming tasks and all six math questions. It reached the token limit on all six of its misses. Compared with llama.cpp, RC5 missed a scheduling problem and gained a point on a disputed physics question. Excluding three flagged physics items gives **45/48 for llama.cpp, 43/48 for Scream and 44/48 for RC5**.
 
-This is a small regression check. It can reveal a specific failure, but it cannot establish equal reasoning ability across tasks. [Scoring and limitations](docs/BENCHMARKS.md#independent-muse-check) · [Per-question results](docs/benchmarks/quality-rc4.csv)
+This is a small regression check. It can reveal a specific failure, but it cannot establish equal reasoning ability across tasks. [Scoring and limitations](docs/BENCHMARKS.md#independent-muse-check) · [Per-question results](docs/benchmarks/quality-rc5.csv)
 
 ## Validation and limits
 
-RC4 matched RC3 on all 44 regression responses, including reasoning text and stop reasons. The short attention kernel matched the reference path on 127,694,336 logits. See the [regression checks](docs/BENCHMARKS.md#integrity-checks). A [separate 1M allocation check](docs/BENCHMARKS.md#context-capacity) matched the 896K responses, with roughly 260 MiB left on the tightest card. The longest prompt tested was 54,008 tokens.
+RC5 matched RC4 on [44 regression responses](docs/BENCHMARKS.md#integrity-checks), including reasoning text and stop reasons. We also tested tools, images, silent video, cache rewind and two authenticated users. The longest full prompt used 54,008 tokens. An earlier [RC4 capacity check](docs/BENCHMARKS.md#context-capacity) left about 260 MiB free on the tightest GPU at 1M. RC5 keeps that cache layout.
 
-The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC4 notes](RC4.md) describe the memory budget and fallback behavior.
+The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC5 notes](RC5.md) describe the memory budget and fallback behavior.
 
 ## Project resources
 
 - [Build and test individual components](docs/BUILD.md)
 - [Review the Pascal kernel changes](REVIEW.md)
-- [Compare RC4 with earlier releases](docs/RELEASES.md)
+- [Compare RC5 with earlier releases](docs/RELEASES.md)
 - [Reproduce the published numbers](docs/BENCHMARKS.md#updating-the-results)
 
 ## Credits

@@ -1,6 +1,6 @@
 # Offline review and release gates
 
-> **Pre-RC1 kernel review.** This page records an earlier configuration. See [RC4](RC4.md) for current defaults and memory limits.
+> **Pre-RC1 kernel review.** This page records an earlier configuration. See [RC5](RC5.md) for current defaults and memory limits.
 
 Reference builds used the archived Duet Quick source. The unsuccessful Warm prefetch experiment was excluded. Baseline engine SHA-256 d50efca061515131ddeecf9ac52791ab68576583cd6d5fe24954c6e1080e2f16 and wrapper d3957572a46c0b163e0b15aaa63d27bcc067535615b98e8ee403cecf8b1d96c6 match the saved release. No server access or change was made for this review.
 

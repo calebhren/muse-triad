@@ -1,6 +1,6 @@
 # Guarded conversation parking on three P100s
 
-> **RC2 parking trials.** This page records an earlier configuration. See [RC4](RC4.md) for current defaults and memory limits.
+> **RC2 parking trials.** This page records an earlier configuration. See [RC5](RC5.md) for current defaults and memory limits.
 
 ## Decision
 

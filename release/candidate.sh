@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 context=917504
-# A current checkout can request the larger cache with the original RC4 bundle.
+# The CLI supplies the verified bundle path for the optional larger cache.
 if [[ $# == 2 && $1 == --context-1m && $2 == /* ]]; then
     context=1048576
     here=$2
@@ -14,7 +14,7 @@ fi
 cd "$here"
 sha256sum --check --strict SHA256SUMS >/dev/null
 if [[ ${1:-} == --verify && $# == 1 ]]; then
-    echo "Duet Quick RC4 payload verified"
+    echo "Duet Quick RC5 payload verified"
     exit 0
 fi
 [[ $# == 0 ]]

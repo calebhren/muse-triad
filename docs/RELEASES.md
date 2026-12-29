@@ -4,9 +4,19 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
+## Duet Quick RC5 · December 29, 2026
+
+[Release notes](../RC5.md) · [Generation](benchmarks/rc5.csv) · [Prompt timings](benchmarks/rc4-vs-rc5-prefill.csv) · [Quality](benchmarks/quality-rc5.csv)
+
+RC5 splits large prompt reductions by token row. On the same host, processing 5,897 new tokens improved by +17.1% and 16,976 by +11.8% over RC4. The original Scream comparison measured 201.51 tok/s on coding and 112.23 on the pooled chat mix. The optimization leaves the decoding path unchanged.
+
+All 51 final answers and all 44 regression messages matched RC4. The alternate drafter lost coding throughput in screening. Reducing global KV replication saved VRAM but slowed long-context processing. Neither experiment ships. RC5 retains the 896K default, the optional 1M allocation, F16 cache and owner memory limits. The prebuilt archive now supports the optional context directly.
+
+To roll back, stop RC5 and start the saved [RC4 launcher](https://github.com/calebhren/muse-triad/releases/tag/rc4) with the original model directory and Triad home. Restarting clears cached prompts.
+
 ## Duet Quick RC4 · December 29, 2026
 
-[Release notes](../RC4.md) · [HTTP timings](benchmarks/rc4.csv) · [RC3 comparison](BENCHMARKS.md#direct-comparison-with-rc3)
+[Release notes](../RC4.md) · [HTTP timings](benchmarks/rc4.csv) · [RC3 comparison](BENCHMARKS.md#historical-comparison-of-rc3-and-rc4)
 
 RC4 uses a spare verification opportunity to check a close alternate and processes pairs of queries and heads together in eligible eight-row windows. On the same three cards, the prime sieve improved from 203.12 to 209.22 tok/s in the direct engine test. Across 9,568 tokens the gain was 1.19%. Some individual prompts were slower. A separate attempt to overlap projection work with peer transfers dropped the pooled rate to 139.92 tok/s and was excluded.
 
@@ -14,7 +24,7 @@ All 44 integrity responses matched RC3. Both video-order fixtures passed. In a [
 
 ### Checkout option for RC4
 
-The [1M context launcher](../SETUP.md#experimental-1m-context) works with an existing verified RC4 installation. The original archive and the default 896K launcher remain unchanged. The [capacity check](BENCHMARKS.md#context-capacity) matched 44 regression messages and 77 additional response hashes, with little VRAM left for other GPU activity.
+The [RC4-era source launcher](https://github.com/calebhren/muse-triad/tree/3f3f51269284169783bd8229ef020f7f55528b3b) supported 1M with a verified RC4 installation. The original archive and the default 896K launcher remain unchanged. The [capacity check](BENCHMARKS.md#context-capacity) matched 44 regression messages and 77 additional response hashes, with little VRAM left for other GPU activity.
 
 ## Duet Quick RC3 · December 28, 2026
 

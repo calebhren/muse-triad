@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
 <title id="title">Muse Triad generation speed on PCIe P100s</title>
-<desc id="desc">Changes in tokens per second. Coding · 149 +47.1%, Coding · 335 +47.8%, Dialogue +34.2%, Casual advice +41.8%, Explanation +41.2%, Reasoning +39.9%, 54K cached +38.6%. Detailed results below.</desc>
+<desc id="desc">Changes in tokens per second. Coding · 149 +46.0%, Coding · 335 +47.6%, Dialogue +33.6%, Casual advice +41.2%, Explanation +40.8%, Reasoning +39.5%, 54K cached +40.2%. Detailed results below.</desc>
 <rect width="1120" height="660" rx="18" fill="#0c192b"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">
 <text x="36" y="48" font-size="26" font-weight="bold">Generation speed</text>
@@ -8,7 +8,7 @@
 <rect x="555" y="37" width="16" height="16" rx="3" fill="#94abc4"/>
 <text x="582" y="52" font-size="19">Original · 2 GPUs</text>
 <rect x="814" y="37" width="16" height="16" rx="3" fill="#64e3bf"/>
-<text x="841" y="52" font-size="19">Muse Triad RC4 · 3 GPUs</text>
+<text x="841" y="52" font-size="19">Muse Triad RC5 · 3 GPUs</text>
 <path d="M236.0 111V589" stroke="#293e54"/>
 <text x="236.0" y="101" font-size="16" text-anchor="middle" fill="#b5cadb">0</text>
 <path d="M386.5 111V589" stroke="#293e54"/>
@@ -22,45 +22,45 @@
 <text x="36" y="150" font-size="21" font-weight="bold">Coding · 149</text>
 <rect x="236" y="124" width="346.26" height="15" rx="3" fill="#94abc4"/>
 <text x="593.26" y="138" font-size="18">138.0</text>
-<rect x="236" y="147" width="509.22" height="15" rx="3" fill="#64e3bf"/>
-<text x="756.22" y="161" font-size="18">203.0</text>
-<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+47.1%</text>
+<rect x="236" y="147" width="505.47" height="15" rx="3" fill="#64e3bf"/>
+<text x="752.47" y="161" font-size="18">201.5</text>
+<text x="1078" y="151" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+46.0%</text>
 <text x="36" y="219" font-size="21" font-weight="bold">Coding · 335</text>
 <rect x="236" y="193" width="346.46" height="15" rx="3" fill="#94abc4"/>
 <text x="593.46" y="207" font-size="18">138.1</text>
-<rect x="236" y="216" width="512.02" height="15" rx="3" fill="#64e3bf"/>
-<text x="759.02" y="230" font-size="18">204.1</text>
-<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+47.8%</text>
+<rect x="236" y="216" width="511.27" height="15" rx="3" fill="#64e3bf"/>
+<text x="758.27" y="230" font-size="18">203.8</text>
+<text x="1078" y="220" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+47.6%</text>
 <text x="36" y="288" font-size="21" font-weight="bold">Dialogue</text>
 <rect x="236" y="262" width="213.77" height="15" rx="3" fill="#94abc4"/>
 <text x="460.77" y="276" font-size="18">85.2</text>
-<rect x="236" y="285" width="286.85" height="15" rx="3" fill="#64e3bf"/>
-<text x="533.85" y="299" font-size="18">114.4</text>
-<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+34.2%</text>
+<rect x="236" y="285" width="285.65" height="15" rx="3" fill="#64e3bf"/>
+<text x="532.65" y="299" font-size="18">113.9</text>
+<text x="1078" y="289" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+33.6%</text>
 <text x="36" y="357" font-size="21" font-weight="bold">Casual advice</text>
 <rect x="236" y="331" width="186.24" height="15" rx="3" fill="#94abc4"/>
 <text x="433.24" y="345" font-size="18">74.2</text>
-<rect x="236" y="354" width="264.00" height="15" rx="3" fill="#64e3bf"/>
-<text x="511.00" y="368" font-size="18">105.3</text>
-<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+41.8%</text>
+<rect x="236" y="354" width="262.98" height="15" rx="3" fill="#64e3bf"/>
+<text x="509.98" y="368" font-size="18">104.8</text>
+<text x="1078" y="358" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+41.2%</text>
 <text x="36" y="426" font-size="21" font-weight="bold">Explanation</text>
 <rect x="236" y="400" width="211.85" height="15" rx="3" fill="#94abc4"/>
 <text x="458.85" y="414" font-size="18">84.5</text>
-<rect x="236" y="423" width="299.15" height="15" rx="3" fill="#64e3bf"/>
-<text x="546.15" y="437" font-size="18">119.3</text>
-<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+41.2%</text>
+<rect x="236" y="423" width="298.21" height="15" rx="3" fill="#64e3bf"/>
+<text x="545.21" y="437" font-size="18">118.9</text>
+<text x="1078" y="427" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.8%</text>
 <text x="36" y="495" font-size="21" font-weight="bold">Reasoning</text>
 <rect x="236" y="469" width="265.01" height="15" rx="3" fill="#94abc4"/>
 <text x="512.01" y="483" font-size="18">105.7</text>
-<rect x="236" y="492" width="370.83" height="15" rx="3" fill="#64e3bf"/>
-<text x="617.83" y="506" font-size="18">147.8</text>
-<text x="1078" y="496" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+39.9%</text>
+<rect x="236" y="492" width="369.64" height="15" rx="3" fill="#64e3bf"/>
+<text x="616.64" y="506" font-size="18">147.4</text>
+<text x="1078" y="496" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+39.5%</text>
 <text x="36" y="564" font-size="21" font-weight="bold">54K cached</text>
 <rect x="236" y="538" width="241.64" height="15" rx="3" fill="#94abc4"/>
 <text x="488.64" y="552" font-size="18">96.3</text>
-<rect x="236" y="561" width="335.02" height="15" rx="3" fill="#64e3bf"/>
-<text x="582.02" y="575" font-size="18">133.6</text>
-<text x="1078" y="565" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+38.6%</text>
+<rect x="236" y="561" width="338.69" height="15" rx="3" fill="#64e3bf"/>
+<text x="585.69" y="575" font-size="18">135.0</text>
+<text x="1078" y="565" font-size="24" text-anchor="end" font-weight="bold" fill="#79ebce">+40.2%</text>
 <path d="M36 603H1084" stroke="#334960"/>
 <text x="36" y="637" font-size="17" fill="#bfd2e2">Coding labels show cached tokens out of 336. Both engines ran each workload equally often.</text>
 </g></svg>

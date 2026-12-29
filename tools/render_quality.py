@@ -1,12 +1,12 @@
-"""Render the matched RC4 answer check from shareable outcomes only."""
+"""Render the matched RC5 answer check from shareable outcomes only."""
 import argparse
 import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "docs/benchmarks/quality-rc4.csv"
-FIGURE = ROOT / "docs/assets/quality-rc4.svg"
-ENGINES = [("llama", "llama.cpp"), ("og", "Original Scream"), ("rc4", "Muse Triad RC4")]
+DATA = ROOT / "docs/benchmarks/quality-rc5.csv"
+FIGURE = ROOT / "docs/assets/quality-rc5.svg"
+ENGINES = [("llama", "llama.cpp"), ("og", "Original Scream"), ("rc5", "Muse Triad RC5")]
 
 
 def draw():
@@ -20,7 +20,7 @@ def draw():
     items = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="260" viewBox="0 0 1120 260" role="img" aria-labelledby="title desc">',
         '<title id="title">Muse Glimmer 1.5 answer quality on the same 51 questions</title>',
-        '<desc id="desc">Each column is one question. All three engines scored 45 out of 51. RC4 reached six output limits. Each reference reached five and gave one incorrect answer.</desc>',
+        '<desc id="desc">Each column is one question. All three engines scored 45 out of 51. RC5 reached six output limits. Each reference reached five and gave one incorrect answer.</desc>',
         '<rect width="1120" height="260" rx="18" fill="#0c192b"/>',
         '<g font-family="DejaVu Sans, sans-serif" fill="#edf5ff">',
     ]
@@ -49,7 +49,7 @@ def draw():
         y = 122 + 45 * i
         label(32, y + 6, title)
         outcomes = [r[engine + "_result"] for r in rows]
-        if (outcomes.count("pass"), outcomes.count("cutoff")) != (45, 6 if engine == "rc4" else 5):
+        if (outcomes.count("pass"), outcomes.count("cutoff")) != (45, 6 if engine == "rc5" else 5):
             raise ValueError("Update the chart description and scorecard")
         for j, outcome in enumerate(outcomes):
             marker(211 + 15 * j + (32 if j >= 26 else 0), y, outcome)

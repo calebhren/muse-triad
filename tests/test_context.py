@@ -21,6 +21,7 @@ class ContextProfile(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
         self.t.HOME = self.t.AUTH = self.t.BUNDLE = home
+        self.t.ROOT = home / "extracted"  # An extracted release has no source tree.
         app = home / "app"
         app.mkdir()
         self.app = app
@@ -65,8 +66,7 @@ printf '%s\\n' "$@"
     def test_default(self):
         self.assertEqual(self.launch([]), ("917504", "896k"))
 
-    def test_million_with_original_bundle(self):
-        (self.app / "candidate.sh").write_text("#!/bin/bash\nexit 47\n")
+    def test_million_with_extracted_bundle(self):
         self.assertEqual(self.launch(["--context", "1m"]), ("1048576", "1m"))
 
     def test_integrity_checked_before_exec(self):

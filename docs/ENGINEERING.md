@@ -8,7 +8,7 @@ A third accelerator can increase throughput only when the time it saves exceeds 
 
 The reference is the dual-text configuration we measured from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a). We kept the upstream Muse model implementation, quantized operations and DFlash approach as the starting point. We also carried later upstream fixes into the fork. The table describes the configurations in this experiment. It makes no claim about the speed or feature set of upstream HEAD.
 
-| Component | Archived configuration | Muse Triad · Duet Quick RC4 |
+| Component | Archived configuration | Muse Triad · Duet Quick RC5 |
 |:---|:---|:---|
 | Text compute | Two outer cards | All three cards participate in each layer |
 | Vision | Third card allocated to the encoder | Split encoder with a separate worker and per-item timeout |
@@ -41,9 +41,19 @@ DFlash proposes several continuations. Muse checks a window of candidates in a s
 
 The engine can reuse weight reads across several rows in a verification window. Widths of one to four rows need different launch choices from wider windows. We profiled all 52 layers, tuned the projections and reductions by width and kept settings in one launcher. Users never have to choose a separate engine for code or conversation. Final vocabulary scoring is split as well, in groups of 32 rows.
 
-RC4 uses one verification row for an alternate continuation when two draft scores are close and a later guess has low confidence. The two branches share the same verified prefix. If Muse selects the alternate, the engine commits its KV state and hidden features. Otherwise it keeps the main path or stops at the first disagreement. The optimization is limited to eligible short windows. At width eight, the attention kernel processes two queries and two heads together when the key range is contiguous and fits in nine tiles. It falls back at wraparound and for longer ranges.
+Since RC4, the engine has used one verification row for an alternate continuation when two draft scores are close and a later guess has low confidence. The two branches share the same verified prefix. If Muse selects the alternate, the engine commits its KV state and hidden features. Otherwise it keeps the main path or stops at the first disagreement. The optimization is limited to eligible short windows. At width eight, the attention kernel processes two queries and two heads together when the key range is contiguous and fits in nine tiles. It falls back at wraparound and for longer ranges.
 
 **Source** · [DFlash](../engine-mg/src/mg_draft.cuh) · [window kernels](../engine-mg/src/mg_win.cuh) · [serving logic](../engine-mg/src/q4e_serve.cpp) · [width settings](../release/flow-auto) · [short-window settings](../release/burst-eval)
+
+## RC5 prompt processing
+
+During prefill, the output projection and the feed-forward down projection each produce a partial row on every card. RC4 sent each partial row to both peers. That took six row transfers, and each GPU repeated the same addition.
+
+RC5 divides the rows in each prefill stream into three contiguous ranges. For one range, two GPUs send partials to the GPU responsible for its sum. That card evaluates `(rank 0 + rank 1) + rank 2` in FP32 and returns the sum to both peers. This takes four transfers per row. It reuses existing inbox storage. CUDA events keep the gather behind the sends and the normalization behind the gather.
+
+The extra synchronization costs time on small batches. A stream with fewer than 128 rows keeps the direct exchange. Generation and DFlash verification keep their existing schedules.
+
+[Transfer order](../engine-mg/src/tp_run.cuh) · [FP32 sum](../engine-mg/src/tp_kernels.cuh) · [CPU checks](../tests/test_prefill.py)
 
 ## Which changes earned their place?
 
