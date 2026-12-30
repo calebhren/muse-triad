@@ -6,13 +6,13 @@
 
 [Installation](SETUP.md) · [API and clients](SETUP.md#connect-a-client) · [Architecture](docs/ENGINEERING.md) · [Benchmarks](docs/BENCHMARKS.md) · [Releases](docs/RELEASES.md)
 
-An [experimental response-latency branch](docs/RC6.md) tests faster starts in OpenCode and Hermes. RC5 remains the recommended runtime.
+**New in RC6** · [Faster starts in OpenCode and Hermes](#starting-a-chat) with three reusable prompt checkpoints per user. Saving profiles to disk is optional.
 
 ## Quick start
 
-**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc5/muse-triad-rc5-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
+**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
 
-We tested RC5 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
+We tested RC6 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
 
 Run these commands in the [verified, extracted archive](SETUP.md#install-the-prebuilt-runtime) or a fresh clone of `main`. In a clone, the installer downloads the runtime for you. Neither route requires a compiler.
 
@@ -46,10 +46,23 @@ The [original Muse engine](https://github.com/Megla123/Scream-P100/tree/c97ef299
 | Attention | Each sliding-window layer assigns 12, 12 and 8 query heads. The global layers rotate which card stores both key/value groups. |
 | Speculative decoding | All three cards run DFlash and score the vocabulary. Muse verifies draft tokens before accepting them. |
 | Context | The default is 896K. A [1M option](SETUP.md#experimental-1m-context) is available in the release and source checkout. Both use F16 KV and Q4_K weights for the target and draft. |
-| Shared use | One request generates at a time. Each authenticated owner can keep a separate reusable text prefix in system RAM. |
+| Shared use | One request generates at a time. Each key gets up to three private checkpoints sharing a 3 GiB host RAM budget per key. |
 | Media | A separate encoder worker shares the GPUs. The server accepts images and samples timestamped frames from silent video. |
 
-[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](RC5.md)
+[Follow a token through the engine](docs/ENGINEERING.md) · [How conversation reuse works](docs/RC6.md)
+
+## Starting a chat
+
+OpenCode and Hermes send instructions and tool descriptions with every conversation. RC6 can reuse the work of reading that text, even when a title request or a second user intervenes.
+
+| New chat | RC5 first answer text | RC6 with a prepared prefix |
+|:---|---:|---:|
+| OpenCode | 15.29–15.46 s | **4.36–4.37 s** |
+| Hermes | 21.46–21.69 s | **2.87–3.13 s** |
+
+Each range covers two test identities on the same three P100s. Timing starts at the client backend and includes reasoning before visible text. RC6 had already prepared matching templates. Preparation took about 106 seconds of idle GPU time in this test. A cold request or a changed tool list can still take the full time.
+
+RAM reuse works by default. [Opt in to prewarming](SETUP.md#prewarm-opencode-and-hermes) to prepare recurring templates after a restart. [Timings, method and limits](docs/RC6.md#measurements-on-the-three-p100-host)
 
 ## Reading long prompts
 
@@ -64,7 +77,9 @@ Two reads per size and release on the same three cards. Rates use total fresh to
 
 ## Original Scream vs. Muse Triad
 
-We compared the original 768K configuration with **Duet Quick RC5** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
+The last full generation comparison used the original 768K configuration and **Duet Quick RC5** at 896K on the same host. Both used identical model weights, DFlash draft, F16 cache precision and a 150 W limit per GPU.
+
+The [RC5 vs. RC6 control](docs/RC6.md#generation-and-correctness) measured 196.08 vs. 196.10 tok/s on coding and 113.68 vs. 113.83 tok/s on chat. The improvement in RC6 comes before the answer starts. The chart keeps the original RC5 trials and their matched baseline.
 
 <!-- rates:start -->
 
@@ -91,6 +106,8 @@ Only repeated workloads with equal run counts appear here. Both engines used the
 
 ## Does the speedup change answer quality?
 
+RC6 reproduced all 51 RC5 answers in the [regression check](docs/RC6.md#generation-and-correctness), including the same six token cutoffs.
+
 **Muse Triad RC5, original Scream and llama.cpp each scored 45/51** on a small panel of coding, math, reasoning and retrieval tasks. We replayed the 51 questions on RC5 and compared the results with the earlier runs. RC5 reproduced RC4's visible answers, token counts and stop reasons on every question.
 
 ![Each column represents one question. All three engines scored 45/51. RC5 reached six token limits and each baseline reached five and answered one question incorrectly.](docs/assets/quality-rc5.svg)
@@ -103,13 +120,13 @@ This is a small regression check. It can reveal a specific failure, but it canno
 
 RC5 matched RC4 on [44 regression responses](docs/BENCHMARKS.md#integrity-checks), including reasoning text and stop reasons. We also tested tools, images, silent video, cache rewind and two authenticated users. The longest full prompt used 54,008 tokens. An earlier [RC4 capacity check](docs/BENCHMARKS.md#context-capacity) left about 260 MiB free on the tightest GPU at 1M. RC5 keeps that cache layout.
 
-The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC5 notes](RC5.md) describe the memory budget and fallback behavior.
+The client must resend conversation history. Memory pressure can evict a saved prefix and increase the time to the first token. The [RC6 notes](docs/RC6.md) describe the memory budget and fallback behavior.
 
 ## Project resources
 
 - [Build and test individual components](docs/BUILD.md)
 - [Review the Pascal kernel changes](REVIEW.md)
-- [Compare RC5 with earlier releases](docs/RELEASES.md)
+- [Compare RC6 with earlier releases](docs/RELEASES.md)
 - [Reproduce the published numbers](docs/BENCHMARKS.md#updating-the-results)
 
 ## Credits

@@ -2,6 +2,12 @@
 
 [Front-page results](../README.md#original-scream-vs-muse-triad) · [Timing records](benchmarks/rc5.csv) · [Renderer](../tools/render_benchmarks.py) · [Release history](RELEASES.md)
 
+## RC6 response latency
+
+[Client measurements](RC6.md#measurements-on-the-three-p100-host) · [Anonymized records](benchmarks/rc6-latency.csv)
+
+The first reasoning and answer times start at the client backend. Prompt processing covers the main request only. The matched generation chart below remains on RC5 because the RC6 controls used a different run schedule.
+
 ## How to read the comparison
 
 The question was whether a third PCIe P100 could earn its place in a text-serving machine. We compared the original two-card text configuration against the complete three-card engine on the same host. This measures the effect of the hardware layout, kernels, planner and serving changes together. It cannot isolate the contribution of the third card alone. For smaller controlled experiments, see [engineering notes](ENGINEERING.md#which-changes-earned-their-place).

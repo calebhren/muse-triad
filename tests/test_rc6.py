@@ -26,6 +26,7 @@ class Profiles(unittest.TestCase):
         env = patch.dict(os.environ, dict(MG_BOOT_PROFILE6=str(self.path),MG_HINT6='1',MG_PREFIX6='1'))
         env.start()
         self.addCleanup(env.stop)
+        os.environ.pop('MG_LEARN_DIR6', None)
         self.ids = [1]*7100
         self.fg = Mock()
         self.fg.wait.return_value = self.fg.is_set.return_value = False

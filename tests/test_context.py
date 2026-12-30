@@ -47,6 +47,7 @@ printf '%s\\n' "$@"
             pass
 
         def execute(exe, argv, env):
+            self.child_env = env.copy()
             self.output = subprocess.check_output(argv, executable=exe, env=env, text=True, stderr=subprocess.PIPE)
             raise Done()
 
@@ -65,6 +66,16 @@ printf '%s\\n' "$@"
 
     def test_default(self):
         self.assertEqual(self.launch([]), ("917504", "896k"))
+
+    def test_profile_consent(self):
+        with patch.dict(os.environ, {"MG_LEARN_DIR6": "/ignored"}):
+            self.launch([])
+            self.assertNotIn("MG_LEARN_DIR6", self.child_env)
+            self.launch(["--learn-profiles"])
+            directory = Path(self.child_env["MG_LEARN_DIR6"])
+            self.assertEqual(directory, self.t.HOME / "profiles")
+            self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(self.child_env["MG_PREP6"], "1")
 
     def test_million_with_extracted_bundle(self):
         self.assertEqual(self.launch(["--context", "1m"]), ("1048576", "1m"))

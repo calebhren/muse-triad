@@ -8,7 +8,7 @@ A third accelerator can increase throughput only when the time it saves exceeds 
 
 The reference is the dual-text configuration we measured from [Scream-P100](https://github.com/Megla123/Scream-P100/tree/c97ef299230cb0e911e35a5bea4f7be1946e0a2a). We kept the upstream Muse model implementation, quantized operations and DFlash approach as the starting point. We also carried later upstream fixes into the fork. The table describes the configurations in this experiment. It makes no claim about the speed or feature set of upstream HEAD.
 
-| Component | Archived configuration | Muse Triad · Duet Quick RC5 |
+| Component | Archived configuration | Muse Triad · Duet Quick RC6 |
 |:---|:---|:---|
 | Text compute | Two outer cards | All three cards participate in each layer |
 | Vision | Third card allocated to the encoder | Split encoder with a separate worker and per-item timeout |
@@ -86,7 +86,8 @@ Generation speed tells only part of the story. A new conversation can require a 
 
 - **Title generation.** The special title rule applies to recognized title requests. Normal replies keep their requested reasoning setting.
 - **Tokenization and dates.** Each owner gets a bounded tokenizer cache. A client can supply the conversation's start date in `chat_template_kwargs.current_date` so the first matching tokens remain stable across midnight. Without an override the default date still advances.
-- **Parking.** The service can save a matching text prefix once per authenticated identity. It checks the owner, tokens and origin before replay and publishes a new entry only after a successful request. Reloading a prefix avoids recomputing it. If admission fails, the server can process the history again.
+- **Parking.** The service can save up to three matching text prefixes per authenticated identity. It checks the owner, tokens and origin before replay and publishes a new entry only after a successful request. Reloading a prefix avoids recomputing it. If admission fails, the server can process the history again.
+- **Idle preparation.** With [profile learning](RC6.md) enabled, the server can prepare recurring instructions and tool schemas before the first chat. The worker checks the complete saved tokens even when a client hint matches.
 - **Media.** Images and timestamped pairs of video frames use a separate worker. Timeout and malformed-response checks allow the request to fail cleanly. A worker timeout cannot recover a wedged kernel or device. Video is visual only, and clients must actually send the media.
 
 The generic shared parking pool stays disabled. [RC2](../PARKING_RESULTS.md) allowed 1 GiB per owner. [RC3](../RC3.md) compares duplicate global KV data before storing a single copy. That takes the global portion from 26 to 13 KiB per token. Sliding windows, draft features, token IDs and block rounding add other costs. On restore, the engine fills each required GPU bank from the verified copy.

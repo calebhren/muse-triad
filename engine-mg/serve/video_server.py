@@ -897,69 +897,352 @@ class ChatStream:
         self.calls += 1
 
 
-# Optional local boot profiles contain only operator-supplied system text and
-# tool schemas. Never learn, serialize or restore users' messages from disk.
-FOREGROUND6=threading.Event()
+FOREGROUND6 = threading.Event()
+
+# Local, opt-in system and tool profiles. Keep any profile failure off the request path.
+# Only repeated system + function schema data is admissible. Nothing is
+# captured from the user/assistant/tool turns, request headers or responses.
+import stat as _stat6
+import datetime as _dt6
+
+_seen6 = {}
+_saved6 = {}
+_risk6 = re.compile(
+    r"(?i)-----BEGIN [^\n]{0,64}PRIVATE KEY|(?:bearer|basic)\s+[a-z0-9_+/.-]{8,}"
+    r"|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AIza|AKIA)[a-z0-9_-]{12,}"
+    r"|(?:password|passwd|api[-_ ]?key|access[-_ ]?token|auth[-_ ]?token|secret|authorization|cookie|client[-_ ]?secret)"
+    r'["\x27]?\s*[:=]\s*["\x27]?[^\s,{}<>\[\]]{4,}'
+    r"|://[^\s/]{1,80}:[^\s/@]+@|[?&](?:key|sig|token|auth|code)="
+    r'|(?:^|[\s"\x27=:])[A-Za-z0-9_+/.-]{40,}={0,2}(?:$|[\s"\x27,])'
+    r"|(?:^|\n)(?:user|assistant|tool|human|function result|system prompt history)\s*:"
+    r"|<\|(?:user|assistant|tool|start_header_id|im_start)\|>|<(?:tool_result|chat_history|conversation_history|memory_context|user_message|user_profile|memories|tool_response)\b"
+    r"|(?:^|\n)#{1,4}\s+(?:chat history|user profile|persistent memory|memories|conversation summary|conversation history)\b"
+)
+
+
+def _profilefile6(owner, app):
+    root = pathlib.Path(os.environ["MG_LEARN_DIR6"])
+    st = root.lstat()
+    if not _stat6.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+        raise ValueError("profile directory")
+    if type(owner) != int or owner not in (1, 2) or app not in ("oc", "he"):
+        raise ValueError("owner")
+    return root / ("owner%d-%s.json" % (owner, app))
+
+
+def _signature6(owner, data):
+    key = LEGACY_DIGEST if owner == 1 else SECOND
+    if not key:
+        raise ValueError("inactive")
+    return hmac.new(key, b"muse-rc6-profile-v1\0" + data, hashlib.sha256).hexdigest()
+
+
+def _encode6(x):
+    return json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _eligible6(system, tools, effort, owner):
+    if (
+        not isinstance(system, str)
+        or not 1024 <= len(system) <= 60000
+        or not isinstance(tools, list)
+        or not 4 <= len(tools) <= 160
+    ):
+        return
+    if effort not in ("low", "medium", "high", "xhigh"):
+        return
+    safe = []
+    names = set()
+    for tool in tools:
+        if type(tool) != dict or tool.get("type") != "function":
+            return
+        f = tool.get("function")
+        if (
+            type(f) != dict
+            or not isinstance(f.get("parameters"), dict)
+            or not isinstance(f.get("description", ""), str)
+        ):
+            return
+        name = f.get("name")
+        if type(name) != str or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", name) or name in names:
+            return
+        names.add(name)
+        safe.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": f.get("description", ""),
+                    "parameters": f["parameters"],
+                },
+            }
+        )
+    if "OpenCode" in system[:350] and {"read", "edit", "glob", "grep"} <= names:
+        app = "oc"
+    elif "Hermes Agent" in system[:350] and {"terminal", "read_file", "write_file"} <= names:
+        app = "he"
+    else:
+        return
+    item = {"owner": owner, "system": system, "tools": safe, "effort": effort}
+    data = _encode6(item)
+    if len(data) > 160000:
+        return
+
+    def check(x):
+        if isinstance(x, str):
+            if _risk6.search(x) or (API_KEY and API_KEY in x):
+                raise ValueError("private")
+            if SECOND:
+                for token in re.findall(r"[A-Za-z0-9_-]{32,128}", x):
+                    if hmac.compare_digest(
+                        hashlib.sha256(("Bearer " + token).encode()).digest(), SECOND
+                    ):
+                        raise ValueError("private")
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                check(k)
+                check(v)
+        elif isinstance(x, list):
+            for v in x:
+                check(v)
+
+    check(item)
+    return app, item, data
+
+
+def observe6(body, owner):
+    if not os.getenv("MG_LEARN_DIR6") or type(owner) != int or owner not in (1, 2):
+        return
+    try:
+        messages = body.get("messages")
+        if (
+            not isinstance(messages, list)
+            or len(messages) < 2
+            or body.get("tool_choice") == "none"
+            or body.get("response_format")
+        ):
+            return
+        first = messages[0]
+        if first.get("role") != "system" or messages[1].get("role") != "user":
+            return
+        result = _eligible6(first.get("content"), body.get("tools"), effort_of(body), owner)
+        if not result:
+            return
+        app, item, data = result
+        label = (owner, app)
+        sig = _signature6(owner, data)
+        prior = _seen6.get(label)
+        _seen6[label] = sig
+        if prior != sig or _saved6.get(label) == sig:
+            return
+        path = _profilefile6(owner, app)
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".new-", delete=False) as f:
+            temp = pathlib.Path(f.name)
+            try:
+                os.fchmod(f.fileno(), 0o600)
+                f.write(sig.encode("ascii") + b"\n" + data)
+                f.flush()
+                os.fsync(f.fileno())
+                os.replace(temp, path)
+            finally:
+                temp.unlink(missing_ok=True)
+        _saved6[label] = sig
+        print("RC6 saved private template", owner, app, flush=True, file=sys.stderr)
+    except Exception:
+        # Profile faults must never affect generation or disclose input.
+        return
+
+
+def _loadprofile6(owner, app):
+    path = _profilefile6(owner, app)
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        s = os.fstat(f.fileno())
+        if (
+            not _stat6.S_ISREG(s.st_mode)
+            or s.st_uid != os.getuid()
+            or s.st_mode & 0o077
+            or s.st_nlink != 1
+            or s.st_size > 160065
+        ):
+            return
+        sig, raw = f.read(160066).split(b"\n", 1)
+    if not hmac.compare_digest(sig, _signature6(owner, raw).encode()):
+        return
+    item = json.loads(raw)
+    mode, clean, data = _eligible6(item["system"], item["tools"], item["effort"], owner)
+    if mode != app or data != raw:
+        return
+    _saved6[(owner, app)] = sig.decode()
+    # Only change the synthetic warmup copy. Incoming requests are untouched.
+    today = _dt6.datetime.now().astimezone()
+    system = clean["system"]
+    if app == "oc":
+        system = re.sub(
+            r"(?m)^Today's date: [A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]?\d \d{4}$",
+            today.strftime("Today's date: %a %b %d %Y"),
+            system,
+        )
+    else:
+        system = re.sub(
+            r"(?m)^Conversation started: [A-Za-z]+, [A-Za-z]+ \d{1,2}, \d{4}(?= \()",
+            today.strftime("Conversation started: %A, %B %d, %Y"),
+            system,
+        )
+    clean["system"] = system
+    return clean
+
+
+def profiles6():
+    entries = []
+    for owner in (1, 2):
+        if owner == 2 and not SECOND:
+            continue
+        for app in ("oc", "he"):
+            try:
+                item = _loadprofile6(owner, app)
+            except Exception:
+                continue
+            if item is None:
+                continue
+            # A fresh identity starts at origin zero. The title turn creates
+            # the second origin used after a short auxiliary call.
+            if app == "he":
+                entries.append(item)
+            # Use synthetic title traffic to exercise a second cache origin.
+            # Never record or distribute a client's title prompt or response.
+            entries.extend(
+                (
+                    dict(
+                        system="Write a short title for this conversation.",
+                        tools=[],
+                        effort="low",
+                        owner=owner,
+                    ),
+                    item,
+                )
+            )
+    print("RC6 private preparation entries", len(entries), file=sys.stderr, flush=True)
+    return entries
+
 
 def prepare6():
-    path=os.getenv("MG_BOOT_PROFILE6")
-    if not path or os.getenv("MG_PREFIX6")!="1":return
+    path = os.getenv("MG_BOOT_PROFILE6")
+    if os.getenv("MG_PREFIX6") != "1":
+        return
     try:
-        import stat
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as profile:
-            st = os.fstat(profile.fileno())
-            if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
-                    or st.st_mode & 0o077 or st.st_size > 1024 * 1024):
-                raise ValueError("invalid file")
-            data = profile.read(1024 * 1024 + 1)
-            if len(data) > 1024 * 1024:
-                raise ValueError("invalid size")
-            entries = json.loads(data)
-        if not isinstance(entries,list) or not 1<=len(entries)<=12:raise ValueError("invalid profile count")
+        if os.getenv("MG_LEARN_DIR6"):
+            entries = profiles6()
+            if not entries:
+                return
+        elif not path:
+            return
+        else:
+            import stat
+
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as profile:
+                st = os.fstat(profile.fileno())
+                if (
+                    not stat.S_ISREG(st.st_mode)
+                    or st.st_uid != os.getuid()
+                    or st.st_mode & 0o077
+                    or st.st_size > 1024 * 1024
+                ):
+                    raise ValueError("invalid file")
+                data = profile.read(1024 * 1024 + 1)
+                if len(data) > 1024 * 1024:
+                    raise ValueError("invalid size")
+                entries = json.loads(data)
+            if not isinstance(entries, list) or not 1 <= len(entries) <= 12:
+                raise ValueError("invalid profile count")
         while not STATE["ready"]:
-            if FOREGROUND6.wait(.25):return
-        if FOREGROUND6.wait(12):return
-        deadline=time.monotonic()+180
-        for i,item in enumerate(entries):
-            if FOREGROUND6.is_set() or time.monotonic()>=deadline:return
-            if set(item)!={"owner","system","tools","effort"}:raise ValueError("invalid template")
-            owner=item["owner"]
-            if type(owner)!=int or owner not in (1,2) or owner==2 and not SECOND:return
-            if not isinstance(item["system"],str) or not isinstance(item["tools"],list) or item["effort"] not in EFFORT:return
-            msgs=[{"role":"system","content":item["system"]},{"role":"user","content":"Ready."}]
-            ids=TOK.ids(render(msgs,item["tools"],item["effort"],"",None,date_of({})),True,owner)
-            if not 1<=len(ids)<=32768:return
+            if FOREGROUND6.wait(0.25):
+                return
+        if FOREGROUND6.wait(12):
+            return
+        deadline = time.monotonic() + 180
+        for i, item in enumerate(entries):
+            if FOREGROUND6.is_set() or time.monotonic() >= deadline:
+                return
+            if set(item) != {"owner", "system", "tools", "effort"}:
+                raise ValueError("invalid template")
+            owner = item["owner"]
+            if type(owner) != int or owner not in (1, 2) or owner == 2 and not SECOND:
+                return
+            if (
+                not isinstance(item["system"], str)
+                or not isinstance(item["tools"], list)
+                or item["effort"] not in EFFORT
+            ):
+                return
+            msgs = [
+                {"role": "system", "content": item["system"]},
+                {"role": "user", "content": "Ready."},
+            ]
+            ids = TOK.ids(
+                render(msgs, item["tools"], item["effort"], "", None, date_of({})), True, owner
+            )
+            if not 1 <= len(ids) <= 32768:
+                return
             # Start only on a quiet, pressure-free host. A single authenticated
             # foreground submission ends all remaining preparation for this launch.
-            while not FOREGROUND6.is_set() and time.monotonic()<deadline:
-                if not LOCK.acquire(blocking=False):return
+            while not FOREGROUND6.is_set() and time.monotonic() < deadline:
+                if not LOCK.acquire(blocking=False):
+                    return
                 try:
-                    if FOREGROUND6.is_set() or STATE["requests"]:return
-                    if GATE.sample()==2:break
+                    if FOREGROUND6.is_set() or STATE["requests"]:
+                        return
+                    if GATE.sample() == 2:
+                        break
                 finally:
                     LOCK.release()
                 FOREGROUND6.wait(2)
-            else:return
-            if not LOCK.acquire(blocking=False):return
+            else:
+                return
+            if not LOCK.acquire(blocking=False):
+                return
             try:
-                if FOREGROUND6.is_set() or STATE["requests"] or GATE.sample()!=2:return
-                start=time.monotonic()
-                ENGINE.send(gen_line(ids,1,dict(temperature=0,seed=42),owner=owner,admit=2,hint=len(ids)-1))
-                stopped=False
+                if FOREGROUND6.is_set() or STATE["requests"] or GATE.sample() != 2:
+                    return
+                start = time.monotonic()
+                ENGINE.send(
+                    gen_line(
+                        ids,
+                        1,
+                        dict(temperature=0, seed=42),
+                        owner=owner,
+                        admit=2,
+                        hint=len(ids) - 1,
+                    )
+                )
+                stopped = False
                 while True:
-                    line=ENGINE.line(.08)
-                    if line and line.startswith(("DONE ","ERR ")):break
-                    if not stopped and (FOREGROUND6.is_set() or time.monotonic()>=deadline):
+                    line = ENGINE.line(0.08)
+                    if line and line.startswith(("DONE ", "ERR ")):
+                        break
+                    if not stopped and (FOREGROUND6.is_set() or time.monotonic() >= deadline):
                         ENGINE.send("STOP")
-                        stopped=True
-                if line.startswith("ERR "):return
-                if TRACE_PRIVATE:print("PREP6",i,len(ids),round(time.monotonic()-start,3),int(stopped),flush=True,file=sys.stderr)
-                if stopped:return
-            finally:LOCK.release()
-        if TRACE_PRIVATE:print("PREP6 complete",flush=True,file=sys.stderr)
+                        stopped = True
+                if line.startswith("ERR "):
+                    return
+                if TRACE_PRIVATE:
+                    print(
+                        "PREP6",
+                        i,
+                        len(ids),
+                        round(time.monotonic() - start, 3),
+                        int(stopped),
+                        flush=True,
+                        file=sys.stderr,
+                    )
+                if stopped:
+                    return
+            finally:
+                LOCK.release()
+        if TRACE_PRIVATE or os.getenv("MG_LEARN_DIR6"):
+            print("PREP6 complete", flush=True, file=sys.stderr)
     except Exception as ex:
-        print("PREP6 skipped",type(ex).__name__,flush=True,file=sys.stderr)
+        print("PREP6 skipped", type(ex).__name__, flush=True, file=sys.stderr)
 
 
 class H(BaseHTTPRequestHandler):
@@ -1195,6 +1478,8 @@ class H(BaseHTTPRequestHandler):
             if TRACE_PRIVATE:timings.update(queued_ms=queued_ms,owner=self.owner,admit=admit,request_index=STATE["requests"],prep_ms=round(1000*t_tok,2))
             usage = {"prompt_tokens": len(ids), "completion_tokens": n, "total_tokens": len(ids) + n,
                      "prompt_tokens_details": {"cached_tokens": reused}}
+            if not pics and tools and 4096 < len(ids) <= 32768 and fin in ("stop", "length"):
+                observe6(body, self.owner)
             TOTALS["prompt_tokens"] += read
             TOTALS["prompt_seconds"] += prompt_ms / 1000
             TOTALS["cached_tokens"] += reused

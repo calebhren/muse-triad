@@ -9,6 +9,7 @@ The unit tests use disposable files and a local HTTP fixture. They run without a
     python3 -B -m unittest discover -s tests
     python3 -IB tests/check_global_kv.py
     bash tests/test_owner_park.sh
+    python3 -IB tests/rc6/run.py  # g++-13, ASan and UBSan
     python3 -IB tools/render_benchmarks.py --check
     python3 -IB tools/render_quality.py --check
 

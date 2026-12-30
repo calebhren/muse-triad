@@ -4,11 +4,13 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
-## Experimental RC6 · Private validation
+## Duet Quick RC6 · December 29, 2026
 
-[Design and opt-in controls](RC6.md)
+[Setup](../SETUP.md#prewarm-opencode-and-hermes) · [Results and misses](RC6.md) · [Trial data](benchmarks/rc6-latency.csv)
 
-The experimental wrapper and worker retain up to three exact prompt checkpoints per identity within the RC5 memory limits. A local profile can prepare frequent prompts while the server is idle. RC5 remains the default and rollback target. This branch has no release package.
+RC6 retains three exact prompt checkpoints per key within the existing 3 GiB allowance. Optional startup preparation reduced time to first answer text for both clients in matched tests. OpenCode follow-ups were roughly unchanged. A foreground request during warmup waited 1.45 seconds for work already in flight. Host memory stayed above 6.95 GiB available in the prepared runs.
+
+The benchmark wrapper matched all 51 stored RC5 responses. Public profile learning is off by default. Keep the [RC5 runtime](https://github.com/calebhren/muse-triad/releases/tag/rc5) for rollback. Keys and model files are reusable.
 
 ## Duet Quick RC5 · December 29, 2026
 

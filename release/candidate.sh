@@ -14,7 +14,7 @@ fi
 cd "$here"
 sha256sum --check --strict SHA256SUMS >/dev/null
 if [[ ${1:-} == --verify && $# == 1 ]]; then
-    echo "Duet Quick RC5 payload verified"
+    echo "Duet Quick RC6 payload verified"
     exit 0
 fi
 [[ $# == 0 ]]
@@ -49,6 +49,8 @@ PY
         export MG_OWNER_MIB=0
     fi
 fi
+unset MG_PREFIX6_CHUNKS
+export MG_PREFIX6=1 MG_HINT6=1 MG_FAST_STREAM6=1
 export MG_OWNER_RECLAIM=1
 export MG_TOK_MIB=8 MG_TOK_CHECK=0 MG_QUICK_TITLE=1 MG_VIS_TIMEOUT=30
 export MG_PARK_MIB=0 MG_SHARED_SNAP=0 MG_BOUNDARY=4 MG_CHUNK=1024 MG_EMB_RAM=1

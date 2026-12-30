@@ -1,0 +1,17 @@
+build,identity,client,action,first_reasoning_ms,first_answer_ms,reused_tokens,fresh_tokens,prompt_ms
+rc5,1,OpenCode,new,13691.8,15294.9,42,7215,11127.7
+rc5,1,OpenCode,follow-up,547.1,766.4,7419,20,330.3
+rc5,1,Hermes,new,21102.5,21463.3,0,12575,19486.3
+rc5,1,Hermes,after-title,19814.2,19966.9,42,12595,19631.9
+rc5,2,OpenCode,new,13860.0,15464.8,42,7215,11415.2
+rc5,2,OpenCode,follow-up,558.2,722.8,7419,20,326.5
+rc5,2,Hermes,new,21297.5,21688.5,0,12575,19609.4
+rc5,2,Hermes,after-title,19888.0,20050.2,42,12595,19706.9
+rc6,1,OpenCode,new,2811.1,4360.9,7210,47,399.1
+rc6,1,OpenCode,follow-up,576.1,799.0,7419,20,330.7
+rc6,1,Hermes,new,2820.3,3132.1,12288,287,873.4
+rc6,1,Hermes,after-title,1113.2,1271.0,12330,307,918.2
+rc6,2,OpenCode,new,2803.9,4369.5,7210,47,399.4
+rc6,2,OpenCode,follow-up,414.0,617.6,7419,20,180.8
+rc6,2,Hermes,new,2515.0,2873.6,12288,287,875.6
+rc6,2,Hermes,after-title,1117.4,1269.0,12330,307,919.7

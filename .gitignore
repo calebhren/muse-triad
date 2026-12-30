@@ -56,3 +56,8 @@ muse_tok
 *.jsonl.gz
 *.auth
 .rc5-build.*/
+.rc6-build.*/
+profiles/
+learned/
+owner[12]-*.json
+profiles.json
