@@ -389,7 +389,7 @@ struct Input {
                 continue;
             }
             const std::string cmd = line.substr(0, line.find(' '));
-            const bool request = cmd == "GEN" || cmd == "GENI" || cmd == "BGEN" || cmd == "BGENI";
+            const bool request = cmd == "PREP7" || cmd == "GEN" || cmd == "GENI" || cmd == "BGEN" || cmd == "BGENI";
             std::lock_guard<std::mutex> lk(mu);
             long n = 0;
             if (request) {
@@ -1181,6 +1181,33 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
         if (line.empty()) continue;
         const std::string cmd = line.substr(0, line.find(' '));
         if (cmd == "QUIT") return 0;
+        if (cmd == "PREP7") {
+            // Private stdin only. No sampling and no user-visible response.
+            std::istringstream in(line.substr(5));
+            int owner=0, nt=0, n=0;
+            bool valid=!busy && nbatch<2 && (in>>owner>>nt>>n) &&
+                       owner>=1 && owner<=2 && nt>=0 && nt<=256 &&
+                       n>4096 && n<=32768 && n<max_ctx;
+            std::vector<int> title, ids;
+            if(valid){
+                title.resize(nt);ids.resize(n);
+                for(auto v:{&title,&ids})for(auto& id:*v)
+                    if(!(in>>id) || id<0 || id>=e.vocab()){valid=false;break;}
+                in>>std::ws;
+                if(!in.eof())valid=false;
+            }
+            if(!valid){o.say("ERR PREP7 invalid");continue;}
+            inp->begin(seq);
+            try {
+                const int result=e.prepare7(owner,title,ids,[&]{return inp->stop_now.load();});
+                inp->end();
+                o.say("DONE PREP7 "+std::to_string(result));
+            } catch(const std::exception&){
+                o.say("ERR PREP7 worker state");
+                return 1;
+            }
+            continue;
+        }
         if (cmd == "VRAM") {
             o.say("ERR VRAM: q4e has no elastic expert cache");
             continue;

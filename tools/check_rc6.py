@@ -1,4 +1,4 @@
-"""Check a local Duet Quick RC6 build on Linux. No GPU or network access."""
+"""Check a local Duet Quick RC7 build on Linux. No GPU or network access."""
 import argparse
 import hashlib
 import os
@@ -18,18 +18,18 @@ def package(base):
     if index.is_symlink() or not index.is_file():
         sys.exit("Missing regular SHA256SUMS file")
     raw = index.read_bytes()
-    required = EXEC | {"video_server.py", "decoder.py", "RC6.md", "LICENSE", "NOTICE.md"}
+    required = EXEC | {"video_server.py", "decoder.py", "RC7.md", "LICENSE", "NOTICE.md"}
     entries = [line.split("  ", 1) for line in raw.decode().splitlines()]
     if len(entries) != len(required) or {row[-1] for row in entries} != required:
-        sys.exit("Unexpected RC6 package inventory")
+        sys.exit("Unexpected RC7 package inventory")
     for expected, name in entries:
         path = base / name
         if path.is_symlink() or not path.is_file() or (
                 hashlib.sha256(path.read_bytes()).hexdigest() != expected):
-            sys.exit("Incorrect or missing RC6 file " + name)
+            sys.exit("Incorrect or missing RC7 file " + name)
         if name in EXEC and not os.access(path, os.X_OK):
             sys.exit("Missing execute permission on " + name)
-    print("Verified RC6 package and executable permissions")
+    print("Verified RC7 package and executable permissions")
 
 
 def runtime(base):
@@ -82,7 +82,7 @@ def runtime(base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="locally built duet-quick-rc6 directory")
+    parser.add_argument("directory", type=Path, help="locally built duet-quick-rc7 directory")
     parser.add_argument("--runtime", action="store_true", help="also check paths and Python imports as the service user")
     args = parser.parse_args()
     root = args.directory.resolve()

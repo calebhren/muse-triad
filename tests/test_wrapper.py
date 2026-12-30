@@ -53,9 +53,9 @@ class Dates(unittest.TestCase):
                 date_of({'chat_template_kwargs':{'current_date':val}})
     def test_render_sites(self):
         calls = [n for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='render']
-        boot = next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="prepare6")
-        preparatory = [n for n in calls if n in set(ast.walk(boot))]
-        self.assertEqual([ast.unparse(n.args[-1]) for n in preparatory],["date_of({})"])
+        boot = [n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in {"prepare6","prep_ids7"}]
+        preparatory = [n for n in calls if any(n in set(ast.walk(b)) for b in boot)]
+        self.assertEqual([ast.unparse(n.args[-1]) for n in preparatory],["date_of({})"]*2)
         calls = [n for n in calls if n not in preparatory]
         self.assertEqual(len(calls),3)
         self.assertTrue(all(ast.unparse(n.args[-1])=='date_of(body)' for n in calls))

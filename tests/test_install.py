@@ -1,4 +1,4 @@
-"""Offline checks for the pinned RC6 archive layout and local install path."""
+"""Offline checks for the pinned RC7 archive layout and local install path."""
 import hashlib
 import importlib.util
 import io
@@ -34,9 +34,9 @@ class ReleaseInstall(unittest.TestCase):
 
     def test_patch_uses_a_separate_runtime_and_matching_pin(self):
         cli = self.cli
-        self.assertNotEqual(cli.BUNDLE, cli.HOME / "rc6")
+        self.assertNotIn(cli.BUNDLE, (cli.HOME / "rc6", cli.HOME / "rc6.1"))
         self.assertEqual(cli.BUNDLE.name, cli.RUNTIME)
-        self.assertEqual((cli.ROOT / "tools/rc6.sha256").read_text().split()[1], cli.ARCHIVE)
+        self.assertEqual((cli.ROOT / "tools/rc7.sha256").read_text().split()[1], cli.ARCHIVE)
 
     def test_valid(self):
         self.cli.unpack_release(self.archive, self.out, self.fixture())

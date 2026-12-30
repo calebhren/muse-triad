@@ -32,6 +32,7 @@ public:
     explicit GgufMin(const std::string& first_shard);
     ~GgufMin();
     void release_cold_weights() const;
+    void release_upload7(const GTensor& t) const;
     GgufMin(const GgufMin&) = delete;
     GgufMin& operator=(const GgufMin&) = delete;
     const GTensor& t(const std::string& name) const;   // throws when missing

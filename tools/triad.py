@@ -24,7 +24,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path(os.environ.get("TRIAD_HOME", Path.home() / ".local/share/muse-triad")).expanduser().absolute()
 CUDA = Path("/usr/local/cuda-12.9")
-RUNTIME = "rc6.1"
+RUNTIME = "rc7"
 BUNDLE = HOME / RUNTIME
 AUTH = HOME / "keys"
 MODEL = "muse-glimmer-1.5"
@@ -187,7 +187,7 @@ def inventory(root):
 def verify_bundle():
     index = BUNDLE / "files.json"
     if not index.is_file():
-        raise Problem("No complete RC6.1 runtime. Run ./triad install or ./triad build first.")
+        raise Problem("No complete RC7 runtime. Run ./triad install or ./triad build first.")
     if inventory(BUNDLE) != json.loads(index.read_text()):
         raise Problem("Runtime files changed or missing. Copy a clean bundle or rebuild under a new TRIAD_HOME.")
     run(sys.executable, "-IB", ROOT / "tools/check_rc6.py", BUNDLE / "app")
@@ -195,7 +195,7 @@ def verify_bundle():
 
 PREFIX = f"muse-triad-{RUNTIME}"
 ARCHIVE = f"{PREFIX}-linux-x86_64-sm60.tar.gz"
-RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc6"
+RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc7"
 
 
 def unpack_release(archive, destination, expected):
@@ -217,7 +217,7 @@ def unpack_release(archive, destination, expected):
 def install():
     if BUNDLE.exists():
         verify_bundle()
-        say("Keeping the existing RC6.1 runtime. Use a new TRIAD_HOME to install another copy.")
+        say("Keeping the existing RC7 runtime. Use a new TRIAD_HOME to install another copy.")
         return
     if platform.system() != "Linux" or platform.machine() != "x86_64" or sys.version_info[:2] != (3, 12):
         raise Problem("Use Python 3.12 on Ubuntu 24.04 x86-64 for the prebuilt runtime.")
@@ -227,7 +227,7 @@ def install():
         work = Path(tmp)
         native = ROOT / "native"
         if not native.is_dir():
-            pin = (ROOT / "tools/rc6.sha256").read_text().split()
+            pin = (ROOT / "tools/rc7.sha256").read_text().split()
             if len(pin) != 2 or pin[1] != ARCHIVE:
                 raise Problem("Missing or invalid release pin. Use a current checkout.")
             say("Downloading the prebuilt Pascal runtime from GitHub")
@@ -251,13 +251,13 @@ def install():
             "-r", ROOT / "tools/runtime.lock")
         (staged / "files.json").write_text(json.dumps(inventory(staged), indent=2) + "\n")
         staged.rename(BUNDLE)
-    say(f"Installed RC6.1 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
+    say(f"Installed RC7 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
 
 
 def build(jobs):
     if BUNDLE.exists():
         verify_bundle()
-        say(f"Reusing the verified RC6.1 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
+        say(f"Reusing the verified RC7 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
         return
     if not (ROOT / "tools/build_runtime.sh").is_file():
         raise Problem("Use ./triad install here. Building from source requires the Git checkout.")
@@ -307,7 +307,7 @@ def build(jobs):
         (staging / "files.json").write_text(json.dumps(inventory(staging), indent=2) + "\n")
         staging.rename(BUNDLE)
     verify_bundle()
-    say(f"RC6.1 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
+    say(f"RC7 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
 
 
 def credentials(create=False):
@@ -400,7 +400,7 @@ def serve(folder, port, handle, context="896k", learn_profiles=False):
         # Keep the checksummed application intact.
         launcher = app / "candidate.sh"
         if not launcher.is_file():
-            raise Problem("Missing RC6 launcher. Verify the installed runtime.")
+            raise Problem("Missing RC7 launcher. Verify the installed runtime.")
         os.execve("/bin/bash", ["bash", str(launcher), "--context-1m", str(app)], env)
     os.execve(app / "candidate.sh", [str(app / "candidate.sh")], env)
 
@@ -462,8 +462,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     doctor = sub.add_parser("doctor", help="check build tools or inspect the serving host")
     doctor.add_argument("--serve", action="store_true", help="check the serving CPU and GPU inventory")
-    sub.add_parser("install", help="install the prebuilt RC6.1 runtime without a compiler")
-    make = sub.add_parser("build", help="build the RC6.1 runtime and offline wheels")
+    sub.add_parser("install", help="install the prebuilt RC7 runtime without a compiler")
+    make = sub.add_parser("build", help="build the RC7 runtime and offline wheels")
     make.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
                       help="parallel dependency build jobs (default up to 4)")
     for name, help_text in (("download", "download and verify 19.23 GB from Meta"),

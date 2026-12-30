@@ -477,7 +477,7 @@
                         std::equal(probe.ids.begin(),probe.ids.end(),ids);
         if(!seen){probe.ids.assign(ids,ids+requested);probe.start=p;}
         if(skip_to<p+4096){
-            if(!seen || oldest<0)return p;
+            if(idle7 || !seen || oldest<0)return p;
             k=oldest;
             skip_to=plan(k);
             if(skip_to<p+4096)return p;

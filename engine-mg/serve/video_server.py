@@ -1044,6 +1044,8 @@ def observe6(body, owner):
         sig = _signature6(owner, data)
         prior = _seen6.get(label)
         _seen6[label] = sig
+        if globals().get("IDLE7"):
+            IDLE7.learned(label)
         if prior != sig or _saved6.get(label) == sig:
             return
         path = _profilefile6(owner, app)
@@ -1058,6 +1060,8 @@ def observe6(body, owner):
             finally:
                 temp.unlink(missing_ok=True)
         _saved6[label] = sig
+        if globals().get("IDLE7"):
+            IDLE7.learned(label, changed=True)
         print("RC6 saved private template", owner, app, flush=True, file=sys.stderr)
     except Exception:
         # Profile faults must never affect generation or disclose input.
@@ -1142,6 +1146,8 @@ def prepare6():
         return
     try:
         if os.getenv("MG_LEARN_DIR6"):
+            if globals().get("IDLE7"):
+                return prepare7(None)
             entries = profiles6()
             if not entries:
                 return
@@ -1166,6 +1172,8 @@ def prepare6():
                 entries = json.loads(data)
             if not isinstance(entries, list) or not 1 <= len(entries) <= 12:
                 raise ValueError("invalid profile count")
+        if globals().get("IDLE7"):
+            return prepare7(entries)
         while not STATE["ready"]:
             if FOREGROUND6.wait(0.25):
                 return
@@ -1254,6 +1262,187 @@ def prepare6():
             print("PREP6 complete", flush=True, file=sys.stderr)
     except Exception as ex:
         print("PREP6 skipped", type(ex).__name__, flush=True, file=sys.stderr)
+
+
+# Only enabled together with the matching worker. Keep authenticated work
+# ahead of preparation even while it is still rendering or waiting in line.
+class Idle7:
+    def __init__(self):
+        self.cv = threading.Condition()
+        self.pending = self.epoch = 0
+        self.quiet = 0.0
+        self.revision = 0
+        self.hits = {}
+
+    def enter(self):
+        with self.cv:
+            self.pending += 1
+            self.epoch += 1
+            self.cv.notify_all()
+
+    def leave(self):
+        with self.cv:
+            self.pending -= 1
+            self.quiet = time.monotonic() + 30
+            self.cv.notify_all()
+
+    def learned(self, label, changed=False):
+        with self.cv:
+            if changed:
+                self.revision += 1
+                self.cv.notify_all()
+            else:
+                self.hits[label] = min(65535, self.hits.get(label, 0) + 1)
+
+    def interrupted(self, epoch):
+        with self.cv:
+            return bool(self.pending or epoch != self.epoch)
+
+    def wait(self, after, revision=None):
+        with self.cv:
+            while True:
+                delay = max(after, self.quiet) - time.monotonic()
+                if not self.pending and delay <= 0 and (
+                    revision is None or revision != self.revision
+                ):
+                    return self.epoch
+                self.cv.wait(delay if delay > 0 else None)
+
+
+IDLE7 = Idle7() if os.getenv("MG_RESUME7") == "1" else None
+
+
+def jobs7(entries):
+    # A small auxiliary prompt and its main prompt form one atomic job.
+    # A stop retries just this pair. Never attach another identity's title.
+    groups = {1: [], 2: []}
+    title = None
+    for item in entries:
+        if set(item) != {"owner", "system", "tools", "effort"}:
+            raise ValueError("invalid template")
+        owner = item["owner"]
+        if (type(owner) is not int or owner not in groups or owner == 2 and not SECOND
+                or not isinstance(item["system"], str) or not isinstance(item["tools"], list)
+                or item["effort"] not in EFFORT):
+            raise ValueError("invalid profile")
+        if not item["tools"] and item["effort"] == "low" and len(item["system"]) <= 16384:
+            title = item
+            continue
+        if title and title["owner"] != owner:
+            raise ValueError("mixed identity")
+        app = "oc" if "OpenCode" in item["system"] else "he"
+        key = hashlib.sha256(json.dumps([title, item], sort_keys=False).encode()).digest()
+        groups[owner].append((key, (owner, app), title, item))
+        title = None
+    # Interleave the owners. Foreground traffic only sets priority within
+    # its own owner's queue. The worker never evicts a slot for background use.
+    for group in groups.values():
+        group.sort(key=lambda job: -IDLE7.hits.get(job[1], 0))
+    return [group[i] for i in range(max(map(len, groups.values())))
+            for group in groups.values() if i < len(group)]
+
+
+def prep_ids7(item):
+    msgs = [{"role": "system", "content": item["system"]},
+            {"role": "user", "content": "Ready."}]
+    return TOK.ids(render(msgs, item["tools"], item["effort"], "", None, date_of({})),
+                   True, item["owner"])
+
+
+def can_prepare7():
+    # Match the worker's allocation floor. A foreground admission can allow
+    # read-only reuse while there is still too little swap for a new save.
+    if GATE.sample() != 2 or GATE.previous is None:
+        return False
+    available, free = GATE.previous[:2]
+    return available >= 7296 * 1024 and free >= 1024 * 1024
+
+
+def run_job7(job, epoch):
+    if IDLE7.interrupted(epoch):
+        return "paused"
+    _, _, title, item = job
+    aux = prep_ids7(title) if title else []
+    ids = prep_ids7(item)
+    # Only the shared start of a synthetic title can survive rewind.
+    # A longer title uses the same causal chunk path for these 256 rows.
+    # Never truncate the main template or an actual request.
+    if len(aux) > 256:
+        if aux[:256] == ids[:256]:
+            return "skip"
+        aux = aux[:256]
+    if not 4096 < len(ids) <= 32768:
+        return "skip"
+    line = "PREP7 %d %d %d " % (item["owner"], len(aux), len(ids))
+    line += " ".join(map(str, [*aux, *ids]))
+    if IDLE7.interrupted(epoch) or not can_prepare7():
+        return "paused"
+    ENGINE.send(line)
+    expiry = time.monotonic() + 100
+    reason = None
+    while True:
+        reply = ENGINE.line(0.04)
+        if reply and reply.startswith("ERR "):
+            raise RuntimeError("preparation unsupported")
+        if reply and reply.startswith("DONE "):
+            if reply in ("DONE PREP7 1", "DONE PREP7 2"):
+                return "saved" if reply.endswith("1") else "hit"
+            if reply != "DONE PREP7 0":
+                raise RuntimeError("unexpected preparation completion")
+            return reason or "skip"
+        if not reason:
+            if time.monotonic() >= expiry:
+                reason = "timeout"
+            elif IDLE7.interrupted(epoch):
+                reason = "paused"
+            if reason:
+                ENGINE.send("STOP")
+                # Keep LOCK until the worker has restored all three ranks.
+
+
+def prepare7(initial):
+    while not STATE["ready"]:
+        time.sleep(0.25)
+    after = time.monotonic() + 12
+    learned = bool(os.getenv("MG_LEARN_DIR6"))
+    revision = -1
+    finished, attempts = set(), {}
+    jobs = []
+    while True:
+        epoch = IDLE7.wait(after)
+        if not LOCK.acquire(blocking=False):
+            after = time.monotonic() + 2
+            continue
+        try:
+            if IDLE7.interrupted(epoch):
+                continue
+            if revision != IDLE7.revision:
+                jobs = jobs7(profiles6() if learned else initial)
+                revision = IDLE7.revision
+                active = {job[0] for job in jobs}
+                finished.intersection_update(active)
+                attempts = {k: v for k, v in attempts.items() if k in active}
+            job = next((j for j in jobs if j[0] not in finished), None)
+            if job:
+                if not can_prepare7():
+                    after = time.monotonic() + 10
+                    continue
+                result = run_job7(job, epoch)
+                key = job[0]
+                attempts[key] = attempts.get(key, 0) + 1
+                if result != "paused" or attempts[key] >= 4:
+                    finished.add(key)
+                if TRACE_PRIVATE:
+                    print("PREP7", result, flush=True, file=sys.stderr)
+                after = time.monotonic() + (5 if result == "paused" else 0.05)
+                continue
+        finally:
+            LOCK.release()
+        if TRACE_PRIVATE:
+            print("PREP7 complete", flush=True, file=sys.stderr)
+        if not learned:
+            return
+        IDLE7.wait(0, revision)
 
 
 class H(BaseHTTPRequestHandler):
@@ -1367,6 +1556,15 @@ class H(BaseHTTPRequestHandler):
 
     def chat(self, body):
         FOREGROUND6.set()
+        if IDLE7 is None:
+            return self._foreground(body)
+        IDLE7.enter()
+        try:
+            return self._foreground(body)
+        finally:
+            IDLE7.leave()
+
+    def _foreground(self, body):
         t0 = time.time()
         if not STATE["ready"]:
             return self._send(503, {"error": {"message": "Loading model", "code": 503}})

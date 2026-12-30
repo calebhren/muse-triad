@@ -1,3 +1,4 @@
+#include "idle_tail7.h"
 #include <array>
 // engine-mg (20 Dec 2026): Meta's Muse Glimmer 1.5 30B (dense, Q4_K) on three Tesla P100 16 GB, written from scratch.
 // The model's math follows llama.cpp's src/models/muse-glimmer.cpp (b8cf501a3), written from its description:
@@ -365,7 +366,11 @@ struct Model {
     bool tp=true;
     bool compact=env("MG_TP_COMPACT") && std::atoi(env("MG_TP_COMPACT"));
     const uint8_t* embd = nullptr;   // token_embd rows in the mapping
-    explicit Model(const std::string& p) : g(p) {}
+    std::atomic<unsigned> loaded7[NL]{};
+    const bool reclaim7=optflow("MG_RECLAIM7")==1 && optflow("MG_OWNER_RECLAIM")==1;
+    explicit Model(const std::string& p) : g(p) {
+        for(auto& n:loaded7)n.store(0,std::memory_order_relaxed);
+    }
     size_t apart_floats() const { // A verification window needs one APART per (token, split, head).
         // tiles_of caps global attention at 112 splits, independent of prefill chunk.
         return size_t(std::max(tmax + 256, WMAX * 112)) * QHC * APART; }
@@ -505,6 +510,15 @@ static void load_card(Model& M, int c, int probe=-1) {
         L.pf = up_f32(K, t("post_ffw_norm.weight"));
         L.qn = up_f32(K, t("attn_q_norm.weight"));
         L.kn = up_f32(K, t("attn_k_norm.weight"));
+        if(M.reclaim7 && M.tp && probe<0 &&
+           M.loaded7[il].fetch_add(1,std::memory_order_acq_rel)+1==TP_RANKS){
+            // All three ranks have consumed the layer. The synchronous
+            // uploads no longer reference these source weight pages.
+            for(const char* key:{"ffn_down.weight","ffn_gate.weight","ffn_up.weight",
+                                 "attn_q.weight","attn_gate.weight","attn_output.weight",
+                                 "attn_k.weight","attn_v.weight"})
+                g.release_upload7(t(key));
+        }
         L.swa = pat.empty() ? (il % 4 != 3) : pat[(size_t) il] != 0;
         L.cap = L.swa ? std::min(M.ctx, M.swa_window + M.tmax) : M.ctx;   // a ring on the window layers
         L.K = (__half*) dalloc(K, (size_t) L.cap * HD * 2 * L.nk);
@@ -1704,6 +1718,7 @@ struct MgServe : q4e::ServeEngine {
         nprompt = 0;
     }
 #include "boundary.inc"
+#include "idle7.inc"
     int rewind(int p) override {
         log_toks();
         const int L = (int) toks.size();
@@ -1751,6 +1766,7 @@ struct MgServe : q4e::ServeEngine {
             i += T;
             if (!chunk_done(i)) return -1;
             if(planned)on_boundary(pos,T);
+            if(idle7 && !planned && (pending_slot || i==n))return -1;
         }
         nprompt = (int) toks.size();
         if (dr) dr->new_reply(nprompt);

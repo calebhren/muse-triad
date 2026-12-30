@@ -108,6 +108,27 @@ GgufMin::GgufMin(const std::string& first) {
     if (const char* x = std::getenv("Q4E_EXTRA_GGUF")) load(x, false, true);
 }
 
+// Called by the last reader of a target layer. Drop only whole clean
+// pages inside an uploaded tensor. Advice failure leaves normal reclaim
+// in charge. Keep every mapping valid for future reads.
+void GgufMin::release_upload7(const GTensor& t) const {
+    const long page=sysconf(_SC_PAGESIZE);
+    if(page<=0 || !t.data || t.nbytes<(1u<<20))return;
+    const auto addr=reinterpret_cast<uintptr_t>(t.data);
+    for(const auto& m:maps_){
+        const auto base=reinterpret_cast<uintptr_t>(m.base);
+        if(!base || m.fd<0 || addr<base || addr-base>=m.size)continue;
+        size_t offset=addr-base;
+        if(t.nbytes>m.size-offset)return;
+        const size_t end=(offset+t.nbytes)/page*page;
+        const size_t start=(offset+page-1)/page*page;
+        if(start>=end)return;
+        if(madvise(static_cast<char*>(m.base)+start,end-start,MADV_DONTNEED)==0)
+            (void)posix_fadvise(m.fd,off_t(start),off_t(end-start),POSIX_FADV_DONTNEED);
+        return;
+    }
+}
+
 // After all ranks have finished loading, the embeddings are in ordinary RAM.
 // Relinquish the process's clean, read-only GGUF file pages. Keep the mapping
 // valid. Advise only this loader's input, never unrelated files or dirty data.

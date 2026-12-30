@@ -25,22 +25,22 @@ sudo apt install ca-certificates curl python3.12 python3.12-venv libgomp1
 
 ## Install the prebuilt runtime
 
-**Upgrading from RC5 or RC6?** Install RC6.1 with the same `TRIAD_HOME` and service account. The new launcher uses separate `rc6.1` and `python-rc6.1` directories. Weights, keys and eligible profiles stay in place. Keep the old launcher for rollback. Stop the previous server before starting the new one.
+**Upgrading from RC5, RC6 or RC6.1?** Install RC7 with the same `TRIAD_HOME` and service account. The new launcher uses separate `rc7` and `python-rc7` directories. Weights, keys and eligible profiles stay in place. Keep the old launcher for rollback. Stop the previous server before starting the new one.
 
 For OpenCode with Context7, start with [profile learning enabled](#prewarm-opencode-and-hermes). If your profile was previously skipped, complete two eligible requests in the same workspace. After the next restart, let preparation finish before sending a message.
 
-**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz.sha256) into the same directory. The automatic source archives do not include binaries. Verify the runtime before extracting it.
+**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc7/muse-triad-rc7-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc7/muse-triad-rc7-linux-x86_64-sm60.tar.gz.sha256) into the same directory. The automatic source archives do not include binaries. Verify the runtime before extracting it.
 
 ```bash
-sha256sum -c muse-triad-rc6.1-linux-x86_64-sm60.tar.gz.sha256 &&
-tar -xzf muse-triad-rc6.1-linux-x86_64-sm60.tar.gz &&
-cd muse-triad-rc6.1 &&
+sha256sum -c muse-triad-rc7-linux-x86_64-sm60.tar.gz.sha256 &&
+tar -xzf muse-triad-rc7-linux-x86_64-sm60.tar.gz &&
+cd muse-triad-rc7 &&
 ./triad install
 ```
 
-**From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc6.sha256) before extracting it.
+**From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc7.sha256) before extracting it.
 
-Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC6.1 bundle. Run [the model download](#get-the-model) next.
+Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC7 bundle. Run [the model download](#get-the-model) next.
 
 The helper stores data in `~/.local/share/muse-triad`. To use a different private directory, set `TRIAD_HOME` to an absolute path outside the checkout or extracted folder in **every** terminal. To prepare a server without internet access, complete the installation on a matching machine and [transfer the installed runtime](#build-on-another-machine).
 
@@ -58,7 +58,7 @@ cd muse-triad
 
 The first build fetches [llama.cpp at 7e99755](https://github.com/ggml-org/llama.cpp/tree/7e99755453eb8bde3054c969bc737ae8c5433268), compiles the CPU tokenizer and SM60 vision libraries, packages Python wheels and builds the optimized CUDA engine. Expect several minutes of compilation. Use `./triad build -j 2` to reduce parallelism. The installer can wait up to five minutes for system memory to become available again before starting the engine compiler.
 
-The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC6.1 bundle.
+The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC7 bundle.
 
 ## Get the model
 
@@ -110,15 +110,15 @@ Normal `./triad serve` reuses prompt checkpoints in RAM. It forgets them when th
 
 1. Use a separate key for each person. In each app, start a text chat with your usual agent and tools, then send a follow-up in the same workspace. There is no special prompt.
 2. Look for `RC6 saved private template 1 oc` in the server terminal. The number identifies the key. `oc` means OpenCode and `he` means Hermes. Saving requires two matching eligible completions. A cache hit alone does not confirm a disk save.
-3. On the next normal launch, give the server idle time. `PREP6 complete` marks the end of preparation. A foreground request can interrupt it. A subsequent `P8 hit` for that key and a high reused-token count on its first matching chat confirm reuse.
+3. On the next launch with profile learning enabled, allow idle time. A request can interrupt preparation. After 30 quiet seconds the worker retries the unfinished template. Memory pressure, limited cache space or repeated interruptions can leave a template cold. Check `usage.prompt_tokens_details.cached_tokens` on the first matching chat after restart to see how much of the prompt the server reused.
 
 **Privacy** · This opts in both keys. Profiles live in `$TRIAD_HOME/profiles` (default `~/.local/share/muse-triad/profiles`) in owner-only files. The files are signed and **unencrypted**. The server selects the first system message, tool schemas, reasoning effort and owner ID. It excludes user, assistant and tool turns. A client can still embed paths, personal information or secrets in system text or tool schemas. Filters cannot detect every case. Leave the flag off if those fields could contain sensitive data.
 
-To stop saving and loading profiles, omit the flag. To forget saved templates, stop the server and remove the relevant `owner1-oc.json`, `owner1-he.json`, `owner2-oc.json` or `owner2-he.json` from that directory. Leave the keys directory alone. Changed settings, privacy filters and memory limits can prevent reuse. The client must always send its conversation history. [Eligibility and measurements](docs/RC6.md)
+To stop saving and loading profiles, omit the flag. To forget saved templates, stop the server and remove the relevant `owner1-oc.json`, `owner1-he.json`, `owner2-oc.json` or `owner2-he.json` from that directory. Leave the keys directory alone. Changed settings, privacy filters and memory limits can prevent reuse. The client must always send its conversation history. [Eligibility](docs/RC6.md) · [Resuming preparation](docs/RC7.md)
 
 ### Experimental 1M context
 
-Both the RC6 archive and the source checkout can launch with a 1,048,576-token F16 cache.
+Both the RC7 archive and the source checkout can launch with a 1,048,576-token F16 cache.
 
 Stop the running instance first. Use the same model directory as before.
 
@@ -152,7 +152,7 @@ The listener is local to the inference host. For a remote client, use a private 
 
 Use matching Ubuntu 24.04 x86-64 hosts. For a source build, the PC needs CUDA Toolkit 12.9 and sufficient memory. The prebuilt installer also works on a matching CPU-only host. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
 
-1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc6.1` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
+1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc7` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
 2. On the server, install the serving tools and clone this repository. Use the same Git commit as the builder. For a fresh installation using default paths, run the following on the server.
 
 ```bash
@@ -163,15 +163,15 @@ cd muse-triad
 install -d -m 700 "$HOME/.local/share/muse-triad"
 ```
 
-3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc6.1` directory.
+3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc7` directory.
 
 ```bash
-scp -rp "$HOME/.local/share/muse-triad/rc6.1" user@server:.local/share/muse-triad/
+scp -rp "$HOME/.local/share/muse-triad/rc7" user@server:.local/share/muse-triad/
 ```
 
 4. On the server, run `./triad prepare` to check the copied files and install the bundled Python packages without contacting a package index. Then [get the model](#get-the-model) and [start the server](#start-the-server).
 
-The installed prebuilt RC6 directory occupies about 167 MiB before creating the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
+The installed prebuilt RC7 directory occupies about 167 MiB before creating the Python environment. The checksum manifest detects accidental changes during transfer. Accept bundles only from a builder you trust. Local binaries may contain build paths. Keep them private.
 
 ## Troubleshooting
 

@@ -56,6 +56,11 @@ struct State:Base{
  std::vector<Snap>snaps;std::vector<int>toks,wtok;
  int common(const std::vector<int>&x,const int*y,int n){
  int k=0;while(k<int(x.size())&&k<n&&x[k]==y[k])++k;return k;}
+#ifdef TRIAD_TEST7
+#include "idle7.inc"
+#else
+ bool idle7=false;
+#endif
 #include "boundary.inc"
 };
 void mem(int mb=14000,int swap=2048,int written=20){

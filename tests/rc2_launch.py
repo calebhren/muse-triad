@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as td:
         p.chmod(0o700)
         return str(p)
     exe('python3','cat >/dev/null\nexit "$MOCK_ADMISSION"')
-    sink=exe('dry-run','''[[ "$MG_OWNER_MIB" == "$EXPECTED" && "$MG_OWNER_RECLAIM" == 1 && "$MG_PARK_MIB" == 0 && "$MG_SHARED_SNAP" == 0 ]]
+    sink=exe('dry-run','''[[ "$MG_OWNER_MIB" == "$EXPECTED" && "$MG_OWNER_RECLAIM" == 1 && "$MG_RECLAIM7" == 1 && "$MG_RESUME7" == 1 && "$MG_PARK_MIB" == 0 && "$MG_SHARED_SNAP" == 0 ]]
 [[ "$MG_TOK_MIB" == 8 && "$MG_BOUNDARY" == 4 && "$*" == *"-c 917504 "* ]]
 echo pass''')
     key=t/'mock'

@@ -109,6 +109,8 @@ public:
     // the engine's own conversation (tokens(), the one GEN reads and decodes) free of the slots' (a decoding slot's moves out)
     virtual void batch_hold() {}
     // before a GEN reads ids: a free slot that holds the start of them may become the engine's own conversation (only the rest is read)
+    virtual int prepare7(int,const std::vector<int>&,const std::vector<int>&,
+                         const std::function<bool()>&) {return 0;}
     virtual void prefix6_hint(int) {}
     virtual void select_owner(int,int) {}
     virtual void finish_request(bool) {}
@@ -187,7 +189,7 @@ struct ServeArgs {
     int spec = 0;      // --spec: MTP drafts a window (0: none)
     int lookup = 0;    // --lookup: prompt-lookup drafts a window (0: none)
     int batch = 1;
-    long cache_mib = -1;   // --conversation-cache-mib (-1 or 0: not given — the q4e templates pass 0, and a 0 there must not
+    long cache_mib = -1;   // --conversation-cache-mib (-1 or 0: not given â€” the q4e templates pass 0, and a 0 there must not
                            // turn parking off). A value above 0 sets the park pool's budget unless Q4E_PARK_MIB is set too
                            // (then the environment wins, said once)
     bool vision = false;   // --vision: GENI requests (pictures as strata-vision's embeddings)

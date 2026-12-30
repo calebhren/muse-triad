@@ -4,6 +4,14 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
+## RC7 · Resumable prewarming and lower loading pressure
+
+RC7 retries interrupted preparation in the background and asks Linux to release clean file pages after each layer upload. The shared budget stays at 3 GiB per owner. Preparing profiles consumes idle GPU time, and the first request after startup can still be cold. The release retains RC6.1's Context7 fix and the existing projection schedule.
+
+A 917,248-token inventory lookup passed, including exact reuse. A separate single-token repetition stress case failed retrieval. The video checks reproduced both directions and color sequences.
+
+[Measurements and limitations](RC7.md) · [Install](../SETUP.md) · [RC6.1 rollback](https://github.com/calebhren/muse-triad/releases/tag/rc6)
+
 ## RC6.1 · Context7 compatibility
 
 [RC6.1](RC6.md#context7-in-opencode) restores optional profile learning for OpenCode sessions with the standard Context7 instructions. Synthetic tests cover signed reloads for both owners, unchanged text, altered instructions, credential markers and nested tool schemas. The GPU binaries, memory budget and decoding settings are unchanged. Performance and quality results below still refer to the original RC6 trials.
