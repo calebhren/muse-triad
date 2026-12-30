@@ -1006,7 +1006,18 @@ def _eligible6(system, tools, effort, owner):
             for v in x:
                 check(v)
 
-    check(item)
+    # The public Context7 instruction trips the HTTP Basic pattern. Screen
+    # only that full line in OpenCode system text. Sign and render the original.
+    screened = system
+    if app == "oc" and "Context7" in system and "basic language features." in system:
+        screened = re.sub(
+            r"(?m)^[ \t]{0,16}- Small helpers and scripts that need only basic language features\.\r?$",
+            lambda match: match[0].replace("basic", "plain"),
+            system,
+        )
+    if API_KEY and API_KEY in system:
+        raise ValueError("private")
+    check(dict(item, system=screened))
     return app, item, data
 
 

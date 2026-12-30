@@ -24,7 +24,8 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path(os.environ.get("TRIAD_HOME", Path.home() / ".local/share/muse-triad")).expanduser().absolute()
 CUDA = Path("/usr/local/cuda-12.9")
-BUNDLE = HOME / "rc6"
+RUNTIME = "rc6.1"
+BUNDLE = HOME / RUNTIME
 AUTH = HOME / "keys"
 MODEL = "muse-glimmer-1.5"
 SOURCE = "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF"
@@ -186,15 +187,15 @@ def inventory(root):
 def verify_bundle():
     index = BUNDLE / "files.json"
     if not index.is_file():
-        raise Problem("No complete RC6 runtime. Run ./triad install or ./triad build first.")
+        raise Problem("No complete RC6.1 runtime. Run ./triad install or ./triad build first.")
     if inventory(BUNDLE) != json.loads(index.read_text()):
         raise Problem("Runtime files changed or missing. Copy a clean bundle or rebuild under a new TRIAD_HOME.")
     run(sys.executable, "-IB", ROOT / "tools/check_rc6.py", BUNDLE / "app")
 
 
-ARCHIVE = "muse-triad-rc6-linux-x86_64-sm60.tar.gz"
+PREFIX = f"muse-triad-{RUNTIME}"
+ARCHIVE = f"{PREFIX}-linux-x86_64-sm60.tar.gz"
 RELEASE = "https://github.com/calebhren/muse-triad/releases/download/rc6"
-PREFIX = "muse-triad-rc6"
 
 
 def unpack_release(archive, destination, expected):
@@ -216,7 +217,7 @@ def unpack_release(archive, destination, expected):
 def install():
     if BUNDLE.exists():
         verify_bundle()
-        say("Keeping the existing RC6 runtime. Use a new TRIAD_HOME to install another copy.")
+        say("Keeping the existing RC6.1 runtime. Use a new TRIAD_HOME to install another copy.")
         return
     if platform.system() != "Linux" or platform.machine() != "x86_64" or sys.version_info[:2] != (3, 12):
         raise Problem("Use Python 3.12 on Ubuntu 24.04 x86-64 for the prebuilt runtime.")
@@ -239,7 +240,7 @@ def install():
                 or any(p.is_symlink() for p in native.rglob("*"))
                 or inventory(native) != json.loads((native / "files.json").read_text())):
             raise Problem("The native runtime is incomplete or damaged. Download the release again.")
-        staged = work / "rc6"
+        staged = work / RUNTIME
         shutil.copytree(native, staged)
         run(sys.executable, "-IB", ROOT / "tools/check_rc6.py", staged / "app")
         say("Fetching precompiled Python packages from PyPI and checking their hashes")
@@ -250,13 +251,13 @@ def install():
             "-r", ROOT / "tools/runtime.lock")
         (staged / "files.json").write_text(json.dumps(inventory(staged), indent=2) + "\n")
         staged.rename(BUNDLE)
-    say(f"Installed RC6 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
+    say(f"Installed RC6.1 at {BUNDLE}. Reuse this directory for offline setup on a matching server.")
 
 
 def build(jobs):
     if BUNDLE.exists():
         verify_bundle()
-        say(f"Reusing the verified RC6 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
+        say(f"Reusing the verified RC6.1 build at {BUNDLE}. Use a new TRIAD_HOME to rebuild.")
         return
     if not (ROOT / "tools/build_runtime.sh").is_file():
         raise Problem("Use ./triad install here. Building from source requires the Git checkout.")
@@ -274,7 +275,7 @@ def build(jobs):
     log = HOME / "build.log"
     say(f"Detailed progress in {log}")
     with log.open("w") as out, tempfile.TemporaryDirectory(dir=HOME) as tmp:
-        staging = Path(tmp) / "rc6"
+        staging = Path(tmp) / RUNTIME
         staging.mkdir()
 
         def step(label, *command):
@@ -306,7 +307,7 @@ def build(jobs):
         (staging / "files.json").write_text(json.dumps(inventory(staging), indent=2) + "\n")
         staging.rename(BUNDLE)
     verify_bundle()
-    say(f"RC6 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
+    say(f"RC6.1 built at {BUNDLE}. On the serving host, run ./triad download or use existing weights.")
 
 
 def credentials(create=False):
@@ -349,7 +350,7 @@ def credentials(create=False):
 
 def prepare():
     verify_bundle()
-    env = HOME / "python-rc6"
+    env = HOME / f"python-{RUNTIME}"
     marker = env / "installed"
     fingerprint = digest(BUNDLE / "files.json")
     python = env / "bin/python"
@@ -461,8 +462,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     doctor = sub.add_parser("doctor", help="check build tools or inspect the serving host")
     doctor.add_argument("--serve", action="store_true", help="check the serving CPU and GPU inventory")
-    sub.add_parser("install", help="install the prebuilt RC6 runtime without a compiler")
-    make = sub.add_parser("build", help="build the RC6 runtime and offline wheels")
+    sub.add_parser("install", help="install the prebuilt RC6.1 runtime without a compiler")
+    make = sub.add_parser("build", help="build the RC6.1 runtime and offline wheels")
     make.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
                       help="parallel dependency build jobs (default up to 4)")
     for name, help_text in (("download", "download and verify 19.23 GB from Meta"),

@@ -4,6 +4,12 @@
 
 Muse Triad is the project name. Flow, Duet and Duet Quick identify successive builds of the three-GPU engine. Each benchmark below retains the name of the build that produced it.
 
+## RC6.1 · Context7 compatibility
+
+[RC6.1](RC6.md#context7-in-opencode) restores optional profile learning for OpenCode sessions with the standard Context7 instructions. Synthetic tests cover signed reloads for both owners, unchanged text, altered instructions, credential markers and nested tool schemas. The GPU binaries, memory budget and decoding settings are unchanged. Performance and quality results below still refer to the original RC6 trials.
+
+[Install alongside RC6](../SETUP.md#install-the-prebuilt-runtime). To roll back, stop RC6.1 and run the original RC6 launcher with the same model directory. The older filter may skip a Context7 profile.
+
 ## Duet Quick RC6 · December 29, 2026
 
 [Setup](../SETUP.md#prewarm-opencode-and-hermes) · [Results and misses](RC6.md) · [Trial data](benchmarks/rc6-latency.csv)

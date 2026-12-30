@@ -25,20 +25,22 @@ sudo apt install ca-certificates curl python3.12 python3.12-venv libgomp1
 
 ## Install the prebuilt runtime
 
-Upgrading from RC5? Install RC6 into the same Triad home. Each release has its own runtime and Python environment. Keep the RC5 launcher for rollback. Weights and client credentials stay in place.
+**Upgrading from RC5 or RC6?** Install RC6.1 with the same `TRIAD_HOME` and service account. The new launcher uses separate `rc6.1` and `python-rc6.1` directories. Weights, keys and eligible profiles stay in place. Keep the old launcher for rollback. Stop the previous server before starting the new one.
 
-**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz.sha256) into the same directory. The automatic source archives do not include binaries. Verify the runtime before extracting it.
+For OpenCode with Context7, start with [profile learning enabled](#prewarm-opencode-and-hermes). If your profile was previously skipped, complete two eligible requests in the same workspace. After the next restart, let preparation finish before sending a message.
+
+**From the release page**, download the [runtime archive](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz) and its [checksum](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz.sha256) into the same directory. The automatic source archives do not include binaries. Verify the runtime before extracting it.
 
 ```bash
-sha256sum -c muse-triad-rc6-linux-x86_64-sm60.tar.gz.sha256 &&
-tar -xzf muse-triad-rc6-linux-x86_64-sm60.tar.gz &&
-cd muse-triad-rc6 &&
+sha256sum -c muse-triad-rc6.1-linux-x86_64-sm60.tar.gz.sha256 &&
+tar -xzf muse-triad-rc6.1-linux-x86_64-sm60.tar.gz &&
+cd muse-triad-rc6.1 &&
 ./triad install
 ```
 
 **From a current Git checkout**, run `./triad install`. The installer checks the archive against the [pinned checksum](tools/rc6.sha256) before extracting it.
 
-Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC6 bundle. Run [the model download](#get-the-model) next.
+Both routes fetch 12 [hash-pinned Python wheels](tools/runtime.lock) from PyPI during installation. No packages are compiled. Keep the folder containing `triad` for future launches. A repeated install reuses an existing verified RC6.1 bundle. Run [the model download](#get-the-model) next.
 
 The helper stores data in `~/.local/share/muse-triad`. To use a different private directory, set `TRIAD_HOME` to an absolute path outside the checkout or extracted folder in **every** terminal. To prepare a server without internet access, complete the installation on a matching machine and [transfer the installed runtime](#build-on-another-machine).
 
@@ -56,7 +58,7 @@ cd muse-triad
 
 The first build fetches [llama.cpp at 7e99755](https://github.com/ggml-org/llama.cpp/tree/7e99755453eb8bde3054c969bc737ae8c5433268), compiles the CPU tokenizer and SM60 vision libraries, packages Python wheels and builds the optimized CUDA engine. Expect several minutes of compilation. Use `./triad build -j 2` to reduce parallelism. The installer can wait up to five minutes for system memory to become available again before starting the engine compiler.
 
-The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC6 bundle.
+The bundle is ready when the command prints its location. A repeated build verifies and reuses the existing RC6.1 bundle.
 
 ## Get the model
 
@@ -150,7 +152,7 @@ The listener is local to the inference host. For a remote client, use a private 
 
 Use matching Ubuntu 24.04 x86-64 hosts. For a source build, the PC needs CUDA Toolkit 12.9 and sufficient memory. The prebuilt installer also works on a matching CPU-only host. The server needs the runtime libraries, driver, three GPUs and Python 3.12 with venv. Use a normal user on both hosts.
 
-1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc6` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
+1. Run `./triad install` or complete [the build](#build-the-runtime) on the larger machine. In step 3, transfer **only** the resulting `rc6.1` directory to the server over a trusted private connection. Preserve executable permissions. Avoid copying the whole state directory, which can contain keys and weights.
 2. On the server, install the serving tools and clone this repository. Use the same Git commit as the builder. For a fresh installation using default paths, run the following on the server.
 
 ```bash
@@ -161,10 +163,10 @@ cd muse-triad
 install -d -m 700 "$HOME/.local/share/muse-triad"
 ```
 
-3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc6` directory.
+3. From the builder, replace `user@server` with your SSH destination. Use a fresh destination with no existing `rc6.1` directory.
 
 ```bash
-scp -rp "$HOME/.local/share/muse-triad/rc6" user@server:.local/share/muse-triad/
+scp -rp "$HOME/.local/share/muse-triad/rc6.1" user@server:.local/share/muse-triad/
 ```
 
 4. On the server, run `./triad prepare` to check the copied files and install the bundled Python packages without contacting a package index. Then [get the model](#get-the-model) and [start the server](#start-the-server).

@@ -32,6 +32,12 @@ class ReleaseInstall(unittest.TestCase):
             archive.addfile(item, io.BytesIO(b"test"))
         return hashlib.sha256(self.archive.read_bytes()).hexdigest()
 
+    def test_patch_uses_a_separate_runtime_and_matching_pin(self):
+        cli = self.cli
+        self.assertNotEqual(cli.BUNDLE, cli.HOME / "rc6")
+        self.assertEqual(cli.BUNDLE.name, cli.RUNTIME)
+        self.assertEqual((cli.ROOT / "tools/rc6.sha256").read_text().split()[1], cli.ARCHIVE)
+
     def test_valid(self):
         self.cli.unpack_release(self.archive, self.out, self.fixture())
         self.assertEqual((self.out / self.cli.PREFIX / "native/test").read_bytes(), b"test")
@@ -53,7 +59,7 @@ class ReleaseInstall(unittest.TestCase):
         cli = self.cli
         cli.HOME = self.root
         cli.ROOT = self.root / "source"
-        cli.BUNDLE = self.root / "rc6"
+        cli.BUNDLE = self.root / cli.RUNTIME
         native = cli.ROOT / "native"
         native.mkdir(parents=True)
         (native / "files.json").write_text(json.dumps({}))

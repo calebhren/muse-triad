@@ -92,6 +92,38 @@ class Learning(unittest.TestCase):
             self.twice(self.sample(), owner)
         self.assertEqual(list(self.folder.iterdir()), [])
 
+    def test_context7_round_trip(self):
+        line = "- Small helpers and scripts that need only basic language features."
+        for owner, sep in ((1, "\n"), (2, "\r\n")):
+            body = self.sample(extra=sep + "Context7" + sep + "  " + line + sep)
+            original = body["messages"][0]["content"]
+            self.observe(body, owner)
+            path = self.folder / f"owner{owner}-oc.json"
+            self.assertFalse(path.exists())
+            self.observe(body, owner)
+            self.assertTrue(path.is_file(), "Context7 profile was skipped")
+            self.assertEqual(body["messages"][0]["content"], original)
+            self.assertEqual(json.loads(path.read_bytes().split(b"\n", 1)[1])["system"], original)
+            self.assertNotIn("EXCLUDED", path.read_text())
+            self.assertEqual(self.ctx["_loadprofile6"](owner, "oc")["system"], original)
+        self.assertEqual([p["owner"] for p in self.profiles()], [1, 1, 2, 2])
+
+    def test_context7_exception_is_narrow(self):
+        line = "- Small helpers and scripts that need only basic language features."
+        extra = "\nContext7\n" + line
+        self.twice(self.sample("he", extra))
+        self.twice(self.sample(extra="\n" + line))
+        for suffix in (" changed", "\nBasic example123", "\nAuthorization: Basic example123",
+                       "\nuser: example", "\n<tool_result>", *("\n" + key for key in self.keys)):
+            with self.subTest(case=len(suffix)):
+                self.twice(self.sample(extra=extra + suffix))
+                self.assertEqual(list(self.folder.iterdir()), [])
+        for field in ("description", "parameters"):
+            body = self.sample(extra=extra)
+            body["tools"][0]["function"][field] = line if field == "description" else {line: {}}
+            self.twice(body)
+        self.assertEqual(list(self.folder.iterdir()), [])
+
     def test_opt_out(self):
         os.environ.pop("MG_LEARN_DIR6")
         self.twice(self.sample())

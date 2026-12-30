@@ -6,11 +6,11 @@
 
 [Installation](SETUP.md) · [API and clients](SETUP.md#connect-a-client) · [Architecture](docs/ENGINEERING.md) · [Benchmarks](docs/BENCHMARKS.md) · [Releases](docs/RELEASES.md)
 
-**New in RC6** · [Faster starts in OpenCode and Hermes](#starting-a-chat) with three reusable prompt checkpoints per user. Saving profiles to disk is optional.
+**RC6.1** fixes [OpenCode prewarming with Context7](docs/RC6.md#context7-in-opencode). [Upgrade from RC6](SETUP.md#install-the-prebuilt-runtime) without downloading the weights again.
 
 ## Quick start
 
-**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
+**[Download the prebuilt Linux runtime](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz)** · [SHA-256](https://github.com/calebhren/muse-triad/releases/download/rc6/muse-triad-rc6.1-linux-x86_64-sm60.tar.gz.sha256) · [Build from source](SETUP.md#build-the-runtime)
 
 We tested RC6 on Ubuntu 24.04 with **16 GiB of system RAM** and three 16 GiB PCIe P100s. Check the [CPU, driver and CUDA requirements](SETUP.md#prerequisites) before installing.
 

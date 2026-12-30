@@ -4,6 +4,12 @@
 
 RC6 keeps the RC5 target, sampling, DFlash verification, 896K default context, F16 KV and prefill kernels. The change is how often the engine needs to read the same tokens again.
 
+## Context7 in OpenCode
+
+RC6.1 fixes a false positive in optional profile learning. A public Context7 instruction contains “basic language”, which matched the filter for HTTP Basic credentials. RC6 could serve the chat normally while skipping the profile save.
+
+The fix recognizes that exact instruction line only in OpenCode system text containing Context7. It preserves the original text for signing and inference. Tool descriptions, schemas and other lines still pass through the same privacy checks. [Installation and upgrade](../SETUP.md#install-the-prebuilt-runtime)
+
 ## What changes
 
 Both clients send substantial instructions and tool schemas before the user's message. A title request or a switch between clients can displace this work. The worker now has space for three checkpoints per authenticated owner, including when only one person is active. They share the previous **3 GiB per owner** budget. Pressure checks can reduce the number or size of checkpoints or skip the save entirely.

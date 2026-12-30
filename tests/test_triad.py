@@ -26,7 +26,7 @@ class QuickStart(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = self.t.HOME = Path(temp.name)
         self.t.AUTH = self.root / "keys"
-        self.t.BUNDLE = self.root / "rc6"
+        self.t.BUNDLE = self.root / self.t.RUNTIME
         self.out = io.StringIO()
         redirect = contextlib.redirect_stdout(self.out)
         redirect.__enter__()
